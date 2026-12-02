@@ -39,11 +39,11 @@ export class CampusApiError extends Error {
     this.key = campusErrorKey(message);
   }
 }
-const ok = <T>(res: { data: T | null; error: { message: string; code?: string } | null }): T => {
+export const ok = <T>(res: { data: T | null; error: { message: string; code?: string } | null }): T => {
   if (res.error) throw new CampusApiError(res.error.message, res.error.code);
   return res.data as T;
 };
-const rowsOf = (d: unknown): Array<Record<string, unknown>> => (Array.isArray(d) ? (d as Array<Record<string, unknown>>) : []);
+export const rowsOf = (d: unknown): Array<Record<string, unknown>> => (Array.isArray(d) ? (d as Array<Record<string, unknown>>) : []);
 
 export interface Cursor {
   ts: string;

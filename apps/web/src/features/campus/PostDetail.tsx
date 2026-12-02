@@ -9,6 +9,7 @@ import { useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { useAsync } from "@/lib/use-async";
 import { createComment, deleteComment, deletePost, editComment, editPost, getPost, modRemoveContent, postComments, react, setAcceptedAnswer } from "./api";
+import { isPinnedAnnouncement, postSetAnnouncement } from "./social-api";
 import { LanguageTag, ReportDialog, RichText, authorLabel, useCampusError } from "./parts";
 
 const sb = () => getBrowserClient();
@@ -269,6 +270,24 @@ export function PostDetail({ id }: { id: string }) {
             {p.can_moderate && !p.is_mine ? (
               <Button size="sm" variant="ghost" onClick={() => setRemoval({ kind: "post", id })}>
                 {t("campus.post.removeAsMod")}
+              </Button>
+            ) : null}
+            {p.can_moderate ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={async () => {
+                  const on = !isPinnedAnnouncement(p);
+                  try {
+                    await postSetAnnouncement(sb(), id, on);
+                    toast(t(on ? "campus.announce.pinned" : "campus.announce.unpinned"), "success");
+                    post.reload();
+                  } catch (e) {
+                    onError(e);
+                  }
+                }}
+              >
+                {t(isPinnedAnnouncement(p) ? "campus.announce.unpin" : "campus.announce.pin")}
               </Button>
             ) : null}
           </div>

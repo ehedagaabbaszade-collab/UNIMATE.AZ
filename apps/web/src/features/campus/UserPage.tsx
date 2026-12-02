@@ -8,7 +8,7 @@ import { useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { useAsync } from "@/lib/use-async";
 import { blockUser, blockedUsers, campusProfile, followUser, react, setDiscoverable, userPosts } from "./api";
-import { usePagedPosts } from "./hooks";
+import { usePagedPosts, useStartChat } from "./hooks";
 import { BlockDialog, Chips, PostCardView, ReportDialog, useCampusError } from "./parts";
 
 const sb = () => getBrowserClient();
@@ -85,6 +85,7 @@ export function UserPage({ id }: { id: string }) {
   const [report, setReport] = useState(false);
   const [block, setBlock] = useState(false);
   const [busy, setBusy] = useState(false);
+  const chat = useStartChat(sb(), onError);
   const p = prof.data;
   const back = (
     <p>
@@ -163,6 +164,9 @@ export function UserPage({ id }: { id: string }) {
                 }}
               >
                 {p.is_following ? t("campus.profile.unfollow") : t("campus.profile.follow")}
+              </Button>
+              <Button variant="secondary" loading={chat.busy} onClick={() => void chat.start(id)}>
+                {t("campus.dm.write")}
               </Button>
               <Button variant="ghost" onClick={() => setReport(true)}>
                 {t("campus.safety.report")}

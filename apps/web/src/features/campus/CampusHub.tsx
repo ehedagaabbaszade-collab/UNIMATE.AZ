@@ -2,7 +2,7 @@
 
 import { CAMPUS_LIMITS, COMMUNITY_KINDS, campusTextProblem, isInviteCode, normalizeInviteCode, type CampusLanguage, type CommunityKind, type CommunityListItem, type PostKind } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
-import { Avatar, Button, Card, EmptyState, ErrorState, Icon, Input, Select, Skeleton, Textarea, useOnlineStatus, useToast } from "@unimate/ui";
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Icon, Input, Select, Skeleton, Textarea, useOnlineStatus, useToast } from "@unimate/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -10,7 +10,7 @@ import { getBrowserClient } from "@/lib/supabase/browser";
 import { useUser } from "@/components/user";
 import { useAsync } from "@/lib/use-async";
 import { createCommunity, createEvent, createPost, discoverCommunities, ensureUniversityCommunity, homeFeed, joinByCode, listEvents, myCommunities, parseLocalDateTime, react, searchCampus, type CommunityFilters, type EventScope } from "./api";
-import { usePagedPosts } from "./hooks";
+import { useDmUnread, usePagedPosts } from "./hooks";
 import { Chips, CommunityCardView, EventCardView, PostCardView, languageOptions, useCampusError } from "./parts";
 
 type Tab = "feed" | "communities" | "events" | "groups";
@@ -545,6 +545,32 @@ function SearchResults({ q }: { q: string }) {
   );
 }
 
+function CampusLinks() {
+  const { t } = useI18n();
+  const unread = useDmUnread(getBrowserClient());
+  const link = (href: string, icon: "comment" | "rewards" | "group", title: string, hint: string, trailing?: React.ReactNode, label?: string) => (
+    <li>
+      <Link href={href} className="list-item" {...(label ? { "aria-label": label } : {})}>
+        <span className="list-item__main">
+          <span className="list-item__title">
+            <Icon name={icon} size={16} /> {title}
+          </span>
+          <span className="um-muted">{hint}</span>
+        </span>
+        {trailing}
+      </Link>
+    </li>
+  );
+  const title = t("campus.dm.hubTitle");
+  return (
+    <ul className="list">
+      {link("/campus/messages", "comment", title, t("campus.dm.hubHint"), unread > 0 ? <Badge tone="primary">{unread > 99 ? "99+" : unread}</Badge> : undefined, unread > 0 ? `${title}, ${t("campus.dm.unreadBadge", { n: unread })}` : undefined)}
+      {link("/campus/market", "rewards", t("campus.market.hubTitle"), t("campus.market.hubHint"))}
+      {link("/campus/partner", "group", t("campus.partner.hubTitle"), t("campus.partner.hubHint"))}
+    </ul>
+  );
+}
+
 // ------------------------------------------------------------------ page
 export function CampusHub() {
   const { t } = useI18n();
@@ -568,6 +594,7 @@ export function CampusHub() {
         </div>
         <p>{t("campus.subtitle")}</p>
       </div>
+      <CampusLinks />
       <Input label={t("campus.search.label")} type="search" placeholder={t("campus.search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} {...(q.length > 0 && q.trim().length < 2 ? { hint: t("campus.search.hint") } : {})} />
       {searching ? (
         <SearchResults q={debounced.trim()} />

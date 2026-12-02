@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { CampusApiError, blockUser, reportContent } from "./api";
+import { isPinnedAnnouncement } from "./social-api";
 
 /** Toasts a translated message for any error thrown by the campus API (server messages are never shown raw). */
 export function useCampusError() {
@@ -61,8 +62,9 @@ export function authorLabel(t: (k: string) => string, p: { is_anonymous?: boolea
 export function PostCardView({ post, onLike }: { post: PostCard; onLike: () => void }) {
   const { t, dateTime } = useI18n();
   const author = authorLabel(t as (k: string) => string, post);
+  const pinned = isPinnedAnnouncement(post);
   return (
-    <Card>
+    <Card {...(pinned ? { className: "pin-card" } : {})}>
       <div className="stack">
         <div className="row">
           <Icon name={post.kind === "question" ? "comment" : "post"} size={18} />
@@ -80,6 +82,7 @@ export function PostCardView({ post, onLike }: { post: PostCard; onLike: () => v
           </p>
         ) : null}
         <div className="row">
+          {pinned ? <Badge tone="warning">{t("campus.announce.badge")}</Badge> : null}
           {post.kind === "question" ? <Badge tone="info">{t("campus.post.question")}</Badge> : null}
           {post.accepted_comment_id ? <Badge tone="success">{t("campus.post.accepted")}</Badge> : null}
           <LanguageTag language={post.language} />

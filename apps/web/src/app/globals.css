@@ -773,3 +773,21 @@ img, svg, video, canvas { max-width: 100%; }
 /* Focus timer ring shrinks with the card on the narrowest phones. */
 .timer-card .um-ring { max-width: 100%; }
 .timer-card .um-ring > svg { max-width: 100%; height: auto; }
+
+/* Campus messages: one pane on phones, list + thread side by side from 900px. */
+.dm-layout { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.dm-layout > * { min-width: 0; }
+.dm-pane--narrow-hide { display: none; }
+@media (min-width: 900px) {
+  .dm-layout { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); align-items: start; }
+  .dm-pane--narrow-hide { display: block; }
+}
+.dm-scroll { max-height: 55dvh; overflow-y: auto; overflow-x: hidden; }
+.dm-bubble { max-width: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dm-bubble--mine { background: var(--surface-2); }
+.dm-row { display: flex; gap: 4px; align-items: center; }
+.dm-row--mine { justify-content: flex-end; }
+.market-photo { width: 84px; height: 84px; object-fit: cover; border-radius: var(--radius-md); background: var(--surface-2); flex: none; }
+.market-gallery { display: flex; gap: var(--space-2); overflow-x: auto; scroll-snap-type: x mandatory; max-width: 100%; }
+.market-gallery img { scroll-snap-align: start; flex: none; width: min(100%, 420px); max-height: 320px; object-fit: cover; border-radius: var(--radius-md); }
+.pin-card { border-color: var(--primary); }

@@ -293,7 +293,7 @@ function WeekStrip({ selected, onSelect }: { selected: Date; onSelect: (d: Date)
           return (
             <PressableScale key={wd} onPress={() => onSelect(d)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={date(d, { weekday: "long", day: "numeric", month: "long" })} style={{ flex: 1, minHeight: 64, borderRadius: 22, borderCurve: "continuous", alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: on ? theme.primary : isToday ? theme.primarySoft : theme.card }}>
               <AppText importantForAccessibility="no" maxFontSizeMultiplier={1.2} style={{ color: fg, fontSize: 11, fontWeight: "500", opacity: on ? 0.85 : 0.7 }}>
-                {t(`planner.weekdays.${wd}` as MessageKey).slice(0, 3)}
+                {t(`planner.weekdaysShort.${wd}` as MessageKey)}
               </AppText>
               <AppText importantForAccessibility="no" maxFontSizeMultiplier={1.2} style={{ color: fg, fontSize: 20, fontWeight: on ? "600" : "300", fontVariant: ["tabular-nums"] }}>
                 {d.getDate()}

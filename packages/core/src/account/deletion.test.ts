@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { requestDeletion } from "./account-deletion";
+import { requestDeletion } from "./deletion";
 
 describe("requestDeletion", () => {
   it("purges local files after the server accepts", async () => {

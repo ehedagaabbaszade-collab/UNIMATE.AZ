@@ -2,7 +2,7 @@ import { useI18n } from "@unimate/i18n/react";
 import { useState } from "react";
 import { Platform, Share } from "react-native";
 import { AppText, Button, Card, Dialog, Input, Notice, useToast } from "../../components/ui";
-import { mfaErrorKey } from "../../lib/mfa";
+import { mfaErrorKey } from "@unimate/core";
 import { useAsync } from "../../lib/use-async";
 import { radii } from "../../theme/tokens";
 import { useUser } from "../../state/session";

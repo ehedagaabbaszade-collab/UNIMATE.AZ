@@ -4,7 +4,7 @@ import { useT } from "@unimate/i18n/react";
 import { Button, Input } from "@unimate/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { mfaErrorKey, mfaRoute } from "@/lib/mfa";
+import { mfaErrorKey, mfaRoute } from "@unimate/core";
 import { safeNext } from "@/lib/paths";
 import { getBrowserClient } from "@/lib/supabase/browser";
 

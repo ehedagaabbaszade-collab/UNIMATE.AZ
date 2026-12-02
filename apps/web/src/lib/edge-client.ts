@@ -3,7 +3,7 @@
 import { ExamGenResultSchema, type ExamGenRequest, CvFeedbackResultSchema, CvDescribeResultSchema, type CvDescribeRequest, DocumentDraftSchema, InterviewQuestionsResultSchema, InterviewScoreResultSchema, SlidesDraftSchema, type CvLanguage, type InterviewLevel, type WritingRequest } from "@unimate/core";
 import type { AgentMode } from "@unimate/core";
 import { z } from "zod";
-import { assistantReplySchema } from "./assistant";
+import { assistantReplySchema } from "@unimate/core";
 import { callEdge, askResultSchema, flashcardsResultSchema, processResponseSchema, transcribeResponseSchema, importResourceResponseSchema, resourceUrlResponseSchema, quizResultSchema, summaryResultSchema, type EdgeResult } from "./edge";
 import { getBrowserClient } from "./supabase/browser";
 import { BackendNotConfiguredError, getSupabaseEnv } from "./supabase/env";

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { EdgeNotice } from "../../components/EdgeNotice";
 import { AppText, Button, Input, Notice, Pill, PillRow, Screen, ScreenHeader, useToast } from "../../components/ui";
-import { EMPTY_CHAT, assistantKey, chatStoreSchema, findMemoryId, historyTurns, memoryListSchema, type MemoryItem } from "../../lib/assistant";
+import { EMPTY_CHAT, assistantKey, chatStoreSchema, findMemoryId, historyTurns, memoryListSchema, type MemoryItem } from "@unimate/core";
 import type { EdgeError } from "../../lib/edge";
 import { askAssistant } from "../../lib/edge-client";
 import { useLocalValue } from "../../lib/local-store";

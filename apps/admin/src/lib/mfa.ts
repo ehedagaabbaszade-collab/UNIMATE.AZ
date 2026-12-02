@@ -17,3 +17,9 @@ export function mfaErrorKey(e: { message?: string; code?: string }): "security.m
   if (/verification_failed|invalid.*(totp|code)|mfa_challenge_expired/i.test(s)) return "security.invalidCode";
   return "common.genericError";
 }
+
+/** Step 1 (BEFORE any profiles read: at aal1 with a factor RLS hides the row): a pending challenge wins regardless of role. */
+export const mfaBeforeRole = (route: ReturnType<typeof staffMfaRoute>): "/mfa" | null => (route === "challenge" ? "/mfa" : null);
+/** Step 2 (role known): staff without a factor must enroll; a non-staff user has no business on the enroll page. */
+export const mfaAfterRole = (route: ReturnType<typeof staffMfaRoute>, staff: boolean, pathname: string): "/mfa/enroll" | "/access-denied" | null =>
+  pathname === "/mfa/enroll" && !staff ? "/access-denied" : route === "enroll" && staff && !isMfaPath(pathname) ? "/mfa/enroll" : null;

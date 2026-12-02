@@ -31,3 +31,6 @@ export * from "./study/writing";
 export * from "./study/exam";
 export { MIN_AGE, LEGAL_CONSENT_TYPES, CONSENT_PLATFORMS, parseBirthDate, ageOn, checkBirthDate, type YMD } from "./legal/age";
 export { legalErrorKind, isFunctionMissing, gateDecision, legalGate, signUpLegalMeta, type LegalErrorKind, type LegalGate } from "./legal/consent";
+export * from "./account/deletion";
+export * from "./auth/mfa";
+export * from "./ai/assistant";

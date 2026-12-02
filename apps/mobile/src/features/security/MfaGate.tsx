@@ -2,7 +2,7 @@ import { useI18n } from "@unimate/i18n/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { AppText, Button, Card, Input, Notice, Screen } from "../../components/ui";
-import { mfaErrorKey, mfaRoute } from "../../lib/mfa";
+import { mfaErrorKey, mfaRoute } from "@unimate/core";
 import { useSession } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 

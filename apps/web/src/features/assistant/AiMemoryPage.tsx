@@ -5,7 +5,7 @@ import { useI18n } from "@unimate/i18n/react";
 import { Button, Card, Dialog, EmptyState, ErrorState, Select, Skeleton, Textarea, useToast } from "@unimate/ui";
 import { useState } from "react";
 import { useUser } from "@/components/user";
-import { groupMemories, memoryListSchema, type MemoryRow } from "@/lib/assistant";
+import { groupMemories, memoryListSchema, type MemoryRow } from "@unimate/core";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { unwrap, useAsync } from "@/lib/use-async";
 

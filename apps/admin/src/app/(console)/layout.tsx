@@ -13,6 +13,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
   const s = await getStaffSession();
   if (s.state === "unconfigured") return <BackendNotConfigured />;
   if (s.state === "anonymous") redirect("/sign-in");
+  if (s.state === "mfa") redirect(s.to);
   if (s.state === "denied") redirect("/access-denied");
   const theme = toTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (

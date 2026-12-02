@@ -1,7 +1,7 @@
 import { DocumentDraftSchema, ExamGenResultSchema, SlidesDraftSchema, type ExamGenRequest, type WritingRequest, CvFeedbackResultSchema, CvDescribeResultSchema, type CvDescribeRequest, InterviewQuestionsResultSchema, InterviewScoreResultSchema, type CvLanguage, type InterviewLevel } from "@unimate/core";
 import type { AgentMode } from "@unimate/core";
 import { z } from "zod";
-import { assistantReplySchema } from "./assistant";
+import { assistantReplySchema } from "@unimate/core";
 import { askResultSchema, callEdge, flashcardsResultSchema, processResponseSchema, transcribeResponseSchema, importResourceResponseSchema, resourceUrlResponseSchema, quizResultSchema, summaryResultSchema, type EdgeResult } from "./edge";
 import { getSupabaseEnv } from "./env";
 import { requireSupabase } from "./supabase";

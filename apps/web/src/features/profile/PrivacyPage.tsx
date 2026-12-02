@@ -7,7 +7,7 @@ import { useState } from "react";
 import { LEGAL_SLUGS, type LegalSlug } from "@/content/legal";
 import { useUser } from "@/components/user";
 import { SecurityCard } from "./SecurityCard";
-import { requestDeletion } from "@/lib/account-deletion";
+import { requestDeletion } from "@unimate/core";
 import { purgeLocalFiles } from "@/lib/local-files";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { unwrap, useAsync } from "@/lib/use-async";

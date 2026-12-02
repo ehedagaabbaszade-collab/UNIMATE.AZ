@@ -8,6 +8,7 @@ import type { MessageKey } from "@unimate/i18n";
 import { safeNext } from "../../lib/guard";
 import { fieldErrors, signInSchema } from "../../lib/schemas";
 import { getBrowserClient } from "../../lib/supabase/browser";
+import { staffMfaRoute } from "../../lib/mfa";
 import { authErrorKey } from "./auth-errors";
 
 /**
@@ -38,7 +39,10 @@ export function SignInForm({ next }: { next?: string }) {
       setFormError(authErrorKey(error, "common.genericError"));
       return;
     }
-    router.replace(safeNext(next));
+    // Send staff straight to the second step (fail closed on errors); the proxy enforces it anyway.
+    const aal = await getBrowserClient().auth.mfa.getAuthenticatorAssuranceLevel();
+    const route = staffMfaRoute(aal.error ? null : aal.data);
+    router.replace(route === "challenge" ? `/mfa?next=${encodeURIComponent(safeNext(next))}` : safeNext(next));
     router.refresh();
   }
 

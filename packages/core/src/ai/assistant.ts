@@ -1,4 +1,4 @@
-import { AGENT_MODES, MEMORY_CATEGORIES, type MemoryCategory } from "@unimate/core";
+import { AGENT_MODES, MEMORY_CATEGORIES, type MemoryCategory } from "./agents";
 import { z } from "zod";
 
 /** The server accepts at most 20 history turns of up to 4000 chars each. */
@@ -6,7 +6,7 @@ export const ASSISTANT_TURNS = 20;
 const MAX_CHARS = 4000;
 
 const memoryItem = z.object({ category: z.enum(MEMORY_CATEGORIES), content: z.string() });
-export type MemoryItem = z.infer<typeof memoryItem>;
+type MemoryItem = z.infer<typeof memoryItem>;
 
 export const assistantReplySchema = z.object({ reply: z.string(), memoryAdded: z.array(memoryItem).default([]) });
 

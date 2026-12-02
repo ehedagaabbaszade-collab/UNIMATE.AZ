@@ -3,7 +3,7 @@
 import { useI18n } from "@unimate/i18n/react";
 import { Button, Card, Dialog, Input, useToast } from "@unimate/ui";
 import { useState } from "react";
-import { mfaErrorKey } from "@/lib/mfa";
+import { mfaErrorKey } from "@unimate/core";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { useAsync } from "@/lib/use-async";
 

@@ -7,7 +7,7 @@ import { AppText, Button, Card, Dialog, Notice, PressableScale, Screen, ScreenHe
 import { radii } from "../../theme/tokens";
 import { LEGAL_LABEL, LEGAL_SLUGS } from "../../lib/legal";
 import { SecurityCard } from "./SecurityCard";
-import { requestDeletion } from "../../lib/account-deletion";
+import { requestDeletion } from "@unimate/core";
 import { purgeLocalFiles } from "../../lib/local-files";
 import { unwrap, useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";

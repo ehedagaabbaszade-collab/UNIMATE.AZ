@@ -1,7 +1,7 @@
 import { buildCsp } from "@/lib/csp";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
-import { mfaRoute } from "@/lib/mfa";
+import { mfaRoute } from "@unimate/core";
 import { MODE_COOKIE, homeFor, parseMode } from "@/lib/mode";
 import { isAuthOnlyPath, isProtectedPath } from "@/lib/paths";
 import { getSupabaseEnv } from "@/lib/supabase/env";

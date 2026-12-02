@@ -15,3 +15,21 @@ describe("staffMfaRoute", () => {
     expect(isMfaPath("/mfarx")).toBe(false);
   });
 });
+
+import { mfaAfterRole, mfaBeforeRole } from "./mfa";
+describe("proxy ordering", () => {
+  it("challenge is decided before the role read, regardless of role", () => expect(mfaBeforeRole("challenge")).toBe("/mfa"));
+  it("enroll/app do not redirect before the role read", () => {
+    expect(mfaBeforeRole("enroll")).toBeNull();
+    expect(mfaBeforeRole("app")).toBeNull();
+  });
+  it("staff with no factor -> enroll; non-staff -> no forced enroll", () => {
+    expect(mfaAfterRole("enroll", true, "/users")).toBe("/mfa/enroll");
+    expect(mfaAfterRole("enroll", false, "/users")).toBeNull();
+    expect(mfaAfterRole("app", true, "/users")).toBeNull();
+  });
+  it("non-staff on the enroll page is sent to access-denied; staff stay", () => {
+    expect(mfaAfterRole("enroll", false, "/mfa/enroll")).toBe("/access-denied");
+    expect(mfaAfterRole("enroll", true, "/mfa/enroll")).toBeNull();
+  });
+});

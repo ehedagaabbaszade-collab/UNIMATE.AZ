@@ -5,7 +5,7 @@ import { BackendNotConfigured } from "@/components/BackendNotConfigured";
 import { ModeProvider, UserProvider } from "@/components/user";
 import { LegalGate } from "@/features/legal/LegalGate";
 import { LocaleSync } from "@/i18n/LocaleSync";
-import { mfaRoute } from "@/lib/mfa";
+import { mfaRoute } from "@unimate/core";
 import { onboardingSkipped, requireSession } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {

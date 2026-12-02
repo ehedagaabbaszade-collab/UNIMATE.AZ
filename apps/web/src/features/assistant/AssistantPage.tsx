@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { EdgeNotice } from "@/components/EdgeNotice";
 import { useUser } from "@/components/user";
 import s from "@/features/ai-study/AiStudyPage.module.css";
-import { EMPTY_CHAT, assistantKey, chatStoreSchema, findMemoryId, historyTurns, memoryListSchema, type MemoryItem } from "@/lib/assistant";
+import { EMPTY_CHAT, assistantKey, chatStoreSchema, findMemoryId, historyTurns, memoryListSchema, type MemoryItem } from "@unimate/core";
 import type { EdgeError } from "@/lib/edge";
 import { askAssistant } from "@/lib/edge-client";
 import { useLocalValue } from "@/lib/local-value";

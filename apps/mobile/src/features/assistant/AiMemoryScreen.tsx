@@ -3,7 +3,7 @@ import { useI18n } from "@unimate/i18n/react";
 import { useState } from "react";
 import { Platform, Switch, View } from "react-native";
 import { AppText, Button, Card, Dialog, EmptyState, ErrorState, Input, Notice, PillRow, Screen, ScreenHeader, Skeleton, useToast } from "../../components/ui";
-import { groupMemories, memoryListSchema, type MemoryRow } from "../../lib/assistant";
+import { groupMemories, memoryListSchema, type MemoryRow } from "@unimate/core";
 import { unwrap, useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { radii, spacing } from "../../theme/tokens";

@@ -1,4 +1,4 @@
-/** Pure MFA helpers shared in shape by web and mobile (kept per-app: apps do not share code outside packages). */
+/** Pure MFA helpers shared in shape by web and mobile (shared by web and mobile). */
 export interface Aal {
   currentLevel: string | null;
   nextLevel: string | null;

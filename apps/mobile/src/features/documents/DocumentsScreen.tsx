@@ -1,7 +1,8 @@
 import type { MessageKey } from "@unimate/i18n";
 import { useI18n } from "@unimate/i18n/react";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { requireOptionalNativeModule } from "expo";
 import Animated, { Easing, interpolate, withDelay, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -21,7 +22,9 @@ import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { CONTENT_MAX, radii, spacing } from "../../theme/tokens";
 import { useAiNotice } from "./AiNotice";
-import { LectureRecorder } from "./LectureRecorder";
+// Lazy: expo-audio is native; binaries built before it was added must not crash AI Study on load.
+const AUDIO_OK = requireOptionalNativeModule("ExpoAudio") != null;
+const LectureRecorder = lazy(() => import("./LectureRecorder").then((m) => ({ default: m.LectureRecorder })));
 import { pickDocument, pickImage, uploadDocument, type PickedFile } from "./upload-flow";
 
 const COMPOSER_H = 52;
@@ -379,7 +382,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
                   ["notes", t("mobile.aiStudy.pickerTitle"), () => setPickerOpen(true)],
                   ["saved", t("mobile.aiStudy.myDocs"), () => router.push("/documents")],
                 ] as const
-              ).map(([icon, title, run]) => (
+              ).filter(([icon]) => icon !== "mic" || AUDIO_OK).map(([icon, title, run]) => (
                 <ListRow
                   key={icon}
                   icon={icon}
@@ -399,7 +402,11 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
         </Pressable>
       </Modal>
 
-      <LectureRecorder visible={lectureOpen} onClose={() => setLectureOpen(false)} onDone={() => { toast(t("lecture.done"), "success"); docs.reload(); }} />
+      {lectureOpen ? (
+        <Suspense fallback={null}>
+          <LectureRecorder visible onClose={() => setLectureOpen(false)} onDone={() => { toast(t("lecture.done"), "success"); docs.reload(); }} />
+        </Suspense>
+      ) : null}
 
       <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
         <Pressable accessibilityLabel={t("common.close")} onPress={() => setPickerOpen(false)} style={{ flex: 1, backgroundColor: theme.overlay, justifyContent: "flex-end" }}>

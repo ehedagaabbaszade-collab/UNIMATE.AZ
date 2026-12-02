@@ -11,7 +11,6 @@ import { safeNext } from "@/lib/paths";
 import { fieldErrors, signInSchema } from "@/lib/schemas";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { authErrorKey } from "./auth-errors";
-import { RoleSwitch } from "./RoleSwitch";
 
 export function SignInForm({ as, next, callbackError }: { as: AppMode; next?: string; callbackError?: boolean }) {
   const t = useT();
@@ -44,7 +43,6 @@ export function SignInForm({ as, next, callbackError }: { as: AppMode; next?: st
 
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="stack">
-      <RoleSwitch as={as} path="/sign-in" {...(next ? { next } : {})} />
       <div>
         <h1>{t(as === "teacher" ? "auth.teacherSignInTitle" : "auth.signInTitle")}</h1>
         <p className="um-muted">{t(as === "teacher" ? "auth.teacherSignInBody" : "auth.signInBody")}</p>

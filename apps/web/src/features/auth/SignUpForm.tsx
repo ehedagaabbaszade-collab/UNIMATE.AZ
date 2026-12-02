@@ -12,7 +12,6 @@ import { fieldErrors, signUpSchema } from "@/lib/schemas";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { AcademicPicker, type AcademicValue } from "../academic/AcademicPicker";
 import { authErrorKey } from "./auth-errors";
-import { RoleSwitch } from "./RoleSwitch";
 import { ConsentFields, birthIssue, type Checked } from "../legal/ConsentFields";
 
 const REQUIRED = ["terms", "privacy_notice", "ai_disclaimer"] as const;
@@ -77,7 +76,6 @@ export function SignUpForm({ as }: { as: AppMode }) {
 
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="stack">
-      <RoleSwitch as={as} path="/sign-up" />
       <div>
         <h1>{t(as === "teacher" ? "auth.teacherSignUpTitle" : "auth.signUpTitle")}</h1>
         <p className="um-muted">{t(as === "teacher" ? "auth.teacherSignUpBody" : "auth.signUpBody")}</p>

@@ -18,7 +18,7 @@ export default function AppLayout() {
   const uid = state.status === "signed-in" ? state.user.id : null;
   const [skipped, setSkipped] = useState<boolean | null>(null);
   const { mode: stored } = useAppMode(uid);
-  const mode = stored === "teacher" ? "student" : stored; // teacher portal hidden (founder decision 2026-12-02); routes and code kept
+  const mode = stored === "teacher" || stored === null ? "student" : stored; // teacher portal hidden (founder decision 2026-12-02); routes and code kept
   useReminderSync(state.status === "signed-in" && mode === "student");
 
   useEffect(() => {

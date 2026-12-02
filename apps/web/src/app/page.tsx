@@ -25,7 +25,6 @@ const MODULES = [
   ["classes", "group"],
 ] as const satisfies readonly (readonly [string, IconName])[];
 const ORBIT = ["planner", "flashcard", "notes", "campus", "career", "gpa"] as const satisfies readonly IconName[];
-const TEACHER_ITEMS = ["t1", "t2", "t3", "t4", "t5", "t6", "t7"] as const;
 const STEPS = ["s1", "s2", "s3"] as const;
 const FAQ = ["q1", "q2", "q3", "q4", "q5"] as const;
 
@@ -74,7 +73,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   ) : supabase ? (
     <div className="lp-cta">
       <Link className="lp-btn lp-btn--white" href="/sign-up">{t("landing.hero.ctaStudent")}</Link>
-      <Link className="lp-btn lp-btn--glow" href="/sign-up?as=teacher">{t("landing.hero.ctaTeacher")}</Link>
     </div>
   ) : null;
   return (
@@ -86,7 +84,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </Link>
           <nav className="lp-bar__links" aria-label={t("landing.nav.aria")}>
             <a href="#features">{t("landing.nav.features")}</a>
-            <a href="#teachers">{t("landing.nav.teachers")}</a>
             <a href="#faq">{t("landing.nav.faq")}</a>
           </nav>
           <div className="lp-bar__actions">
@@ -191,27 +188,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </div>
         </section>
 
-        <section id="teachers" className="lp-section">
-          <div className="lp-wrap lp-teach">
-            <div>
-              <p className="lp-eyebrow">{t("landing.teachers.eyebrow")}</p>
-              <h2 className="lp-h2">{t("landing.teachers.title")}</h2>
-              <p className="lp-sub">{t("landing.teachers.body")}</p>
-              {supabase ? (
-                <Link className="lp-btn lp-btn--glow" href="/sign-in?as=teacher">{t("landing.teachers.cta")}</Link>
-              ) : null}
-            </div>
-            <ul className="lp-list">
-              {TEACHER_ITEMS.map((k) => (
-                <li key={k} className="lp-card lp-card--top">
-                  <strong>{t(`landing.teachers.items.${k}.title`)}</strong>
-                  <span>{t(`landing.teachers.items.${k}.body`)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
         <section id="faq" className="lp-section">
           <div className="lp-wrap">
             <div className="lp-panel lp-glow lp-faqpanel">
@@ -278,8 +254,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <nav className="lp-foot__col" aria-label={t("landing.foot.menu")}>
               <h3>{t("landing.foot.menu")}</h3>
               <a href="#features">{t("landing.nav.features")}</a>
-              <a href="#teachers">{t("landing.nav.teachers")}</a>
-              <a href="#faq">{t("landing.nav.faq")}</a>
+                <a href="#faq">{t("landing.nav.faq")}</a>
             </nav>
             <nav className="lp-foot__col" aria-label={t("landing.foot.legal")}>
               <h3>{t("landing.foot.legal")}</h3>
@@ -292,7 +267,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <nav className="lp-foot__links" aria-label={t("landing.nav.aria")}>
               <Link href="/sign-in">{t("auth.signInCta")} <span aria-hidden="true">&rarr;</span></Link>
               <Link href="/sign-up">{t("landing.nav.signUp")} <span aria-hidden="true">&rarr;</span></Link>
-              <Link href="/sign-in?as=teacher">{t("landing.teachers.cta")} <span aria-hidden="true">&rarr;</span></Link>
               <Link href="/legal/privacy">{t("legal.privacy")} <span aria-hidden="true">&rarr;</span></Link>
             </nav>
           ) : null}

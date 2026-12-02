@@ -47,15 +47,6 @@ describe("SignInForm", () => {
     expect(signIn).toHaveBeenCalledWith({ email: "a@b.co", password: "secret-password" });
   });
 
-  it("sends a teacher to /teacher and marks the active role", async () => {
-    signIn.mockResolvedValue({ error: null });
-    setup({ as: "teacher" });
-    expect(screen.getByRole("link", { name: "Teacher" })).toHaveAttribute("aria-current", "page");
-    fill("a@b.co", "secret-password");
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/teacher"));
-  });
-
   it("ignores an external next target", async () => {
     signIn.mockResolvedValue({ error: null });
     setup({ next: "https://evil.example" });

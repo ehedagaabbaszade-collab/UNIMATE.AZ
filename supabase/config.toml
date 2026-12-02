@@ -10,6 +10,9 @@ major_version = 15
 [functions.assistant]
 entrypoint = "./.build/functions/assistant/index.ts"
 
+[functions.transcribe-lecture]
+entrypoint = "./.build/functions/transcribe-lecture/index.ts"
+
 [functions.ask-document]
 entrypoint = "./.build/functions/ask-document/index.ts"
 

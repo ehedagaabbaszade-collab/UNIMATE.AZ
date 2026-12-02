@@ -109,7 +109,7 @@ export function SettingsScreen() {
       </PressableScale>
 
       <ListGroup>
-        <ListRow icon="home" iconColor={theme.text} title={t("nav.dashboard")} onPress={go("/home")} />
+        <ListRow icon="home" iconColor={theme.text} title={t("nav.dashboard")} onPress={go("/")} />
       </ListGroup>
 
       <ModuleGrid />
@@ -151,7 +151,7 @@ export function SettingsScreen() {
             title={t("teach.switch.replayTour")}
             onPress={async () => {
               await kv.removeItem(tourKey(user.id)).catch(() => undefined);
-              router.replace("/home");
+              router.replace("/");
             }}
           />
       </ListGroup>

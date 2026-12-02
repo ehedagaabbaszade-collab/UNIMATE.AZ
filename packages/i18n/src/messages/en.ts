@@ -1,4 +1,5 @@
 import { adminEn } from "./admin.en";
+import { securityEn } from "./security.en";
 import { cvWebEn } from "./cv-web.en";
 /** English is the source catalog: its shape defines `Messages`. Other catalogs must `satisfies Messages`. */
 export const en = {
@@ -794,7 +795,7 @@ export const en = {
   brand: {
     logo: "UNIMATE.AZ logo",
     mark: "UNIMATE.AZ brandmark",
-    module: { aiStudy: "AI Study", campus: "Campus", notes: "Notes", planner: "Planner", career: "Career", gamification: "Gamification", profile: "Profile", settings: "Settings" },
+    module: { home: "Home", aiStudy: "AI Study", campus: "Campus", notes: "Notes", planner: "Planner", career: "Career", gamification: "Gamification", profile: "Profile", settings: "Settings" },
     status: { success: "Success", info: "Information", warning: "Warning", error: "Error", pending: "Pending", locked: "Locked" },
     file: { pdf: "PDF document", docx: "Word document", pptx: "PowerPoint presentation", xlsx: "Excel spreadsheet", image: "Image", video: "Video", audio: "Audio", zip: "ZIP archive" },
   },
@@ -2018,7 +2019,7 @@ export const en = {
         pages: "Up to {n} pages per document",
         feat: { flashcards: "Flashcards", quiz: "Quizzes", ocr: "OCR (text from images)", export: "Export", priority_models: "Priority models" },
       },
-      deleteBody: "Your account and data will be permanently deleted after a 14-day grace period. You can cancel during that time.",
+      deleteBody: "Your account and data will be permanently deleted after a 14-day grace period. You can cancel during that time. Files stored on this device are deleted now and are not restored if you cancel.",
       deleteConfirm: "Request deletion",
       deletionPending: "Deletion is scheduled for {date}.",
       cancelDeletion: "Cancel deletion",
@@ -2221,6 +2222,7 @@ export const en = {
     moveDown: "Down",
   },
   cvWeb: cvWebEn,
+  security: securityEn,
   lecture: {
     entry: "Record a lecture", entryHint: "Record, transcribe, study", title: "Lecture recording",
     start: "Start", pause: "Pause", resume: "Resume", stop: "Stop", cancel: "Cancel", transcribe: "Transcribe", working: "Transcribing…",

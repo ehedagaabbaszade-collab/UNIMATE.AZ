@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { LEGAL_SLUGS, type LegalSlug } from "@/content/legal";
 import { useUser } from "@/components/user";
+import { SecurityCard } from "./SecurityCard";
+import { requestDeletion } from "@/lib/account-deletion";
+import { purgeLocalFiles } from "@/lib/local-files";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { unwrap, useAsync } from "@/lib/use-async";
 
@@ -51,10 +54,11 @@ export function PrivacyPage() {
 
   async function deletion(fn: "request_account_deletion" | "cancel_account_deletion", ok: "mobile.profile.deletionRequested" | "mobile.profile.deletionCancelled") {
     setBusy(true);
-    const { error } = await getBrowserClient().rpc(fn);
+    const sb = getBrowserClient();
+    const done = fn === "request_account_deletion" ? await requestDeletion(async () => sb.rpc(fn), user.id, purgeLocalFiles) : !(await sb.rpc(fn)).error;
     setBusy(false);
     setDeleteOpen(false);
-    toast(error ? t("common.genericError") : t(ok), error ? "error" : "success");
+    toast(done ? t(ok) : t("common.genericError"), done ? "success" : "error");
     info.reload();
   }
 
@@ -64,6 +68,7 @@ export function PrivacyPage() {
       <div className="page-head">
         <h1>{t("settings.privacy")}</h1>
       </div>
+      <SecurityCard />
       <Card>
         <nav className="stack" aria-label={t("legal.title")}>
           {LEGAL_SLUGS.map((s) => (

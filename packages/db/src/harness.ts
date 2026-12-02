@@ -36,6 +36,16 @@ create function auth.role() returns text language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), current_user)
 $$;
 
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
+$$;
+create table auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  factor_type text not null default 'totp',
+  status text not null default 'unverified'
+);
+
 create table storage.buckets (
   id text primary key,
   name text not null unique,
@@ -108,10 +118,15 @@ export async function asRole<T>(
   role: Role,
   uid: string | null,
   fn: (tx: Transaction) => Promise<T>,
+  aal: "aal1" | "aal2" = "aal1",
 ): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.exec(`set local role ${role}`);
     await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [uid ?? ""]);
+    await tx.query("select set_config('request.jwt.claim.role', $1, true), set_config('request.jwt.claims', $2, true)", [
+      role,
+      JSON.stringify({ sub: uid ?? undefined, role, aal }),
+    ]);
     return fn(tx);
   });
 }
@@ -249,3 +264,7 @@ export async function seedFixtures(db: PGlite): Promise<void> {
     [ids.pubPost, ids.privPost, ids.pubCommunity, ids.privCommunity, ids.alice],
   );
 }
+
+/** Same as asUser but with a JWT carrying aal (MFA assurance level). */
+export const asUserAal = <T>(db: PGlite, uid: string | null, aal: "aal1" | "aal2", fn: (tx: Transaction) => Promise<T>) =>
+  asRole(db, "authenticated", uid, fn, aal);

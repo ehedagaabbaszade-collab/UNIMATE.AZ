@@ -6,6 +6,9 @@ import { useState } from "react";
 import { AppText, Button, Card, Dialog, Notice, PressableScale, Screen, ScreenHeader, useToast } from "../../components/ui";
 import { radii } from "../../theme/tokens";
 import { LEGAL_LABEL, LEGAL_SLUGS } from "../../lib/legal";
+import { SecurityCard } from "./SecurityCard";
+import { requestDeletion } from "../../lib/account-deletion";
+import { purgeLocalFiles } from "../../lib/local-files";
 import { unwrap, useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -44,12 +47,12 @@ export function PrivacyScreen() {
     }
   }
 
-  async function requestDeletion() {
+  async function confirmDeletion() {
     setBusy(true);
-    const { error } = await sb.rpc("request_account_deletion");
+    const done = await requestDeletion(async () => sb.rpc("request_account_deletion"), user.id, purgeLocalFiles);
     setBusy(false);
     setDeleteOpen(false);
-    toast(error ? t("common.genericError") : t("mobile.profile.deletionRequested"), error ? "error" : "success");
+    toast(done ? t("mobile.profile.deletionRequested") : t("common.genericError"), done ? "success" : "error");
     info.reload();
   }
   async function cancelDeletion() {
@@ -64,6 +67,7 @@ export function PrivacyScreen() {
   return (
     <Screen ambient>
       <ScreenHeader title={t("settings.privacy")} />
+      <SecurityCard />
       <Card style={{ borderRadius: radii.xxl }}>
         {LEGAL_SLUGS.map((s) => (
           <PressableScale key={s} onPress={() => router.push(`/legal/${s}` as Href)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
@@ -100,7 +104,7 @@ export function PrivacyScreen() {
         title={t("settings.deleteDialogTitle")}
         actions={
           <>
-            <Button title={t("mobile.profile.deleteConfirm")} variant="danger" onPress={requestDeletion} loading={busy} />
+            <Button title={t("mobile.profile.deleteConfirm")} variant="danger" onPress={confirmDeletion} loading={busy} />
             <Button title={t("common.cancel")} variant="secondary" onPress={() => setDeleteOpen(false)} />
           </>
         }

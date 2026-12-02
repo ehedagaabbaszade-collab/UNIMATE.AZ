@@ -35,7 +35,7 @@ describe("module registry", () => {
     for (const m of MODULES) expect(existsSync(join(__dirname, "../../app/(app)/(tabs)", `${tabRouteOf(m)}.tsx`)), m.id).toBe(true);
   });
   it("fixed tab bar is AI Study, Planner, Career, Campus and classes are not registered", () => {
-    expect(FIXED_TABS.map((id) => MODULES.find((m) => m.id === id)?.id)).toEqual(["aiStudy", "planner", "career", "campus"]);
+    expect(FIXED_TABS.map((id) => MODULES.find((m) => m.id === id)?.id)).toEqual(["planner", "career", "campus"]);
     expect(MODULES.some((m) => m.id === "classes")).toBe(false);
   });
   it("Home grid is 3x3: more than 9 tiles become 8 plus an overflow list", () => {

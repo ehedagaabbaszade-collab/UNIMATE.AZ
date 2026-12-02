@@ -5,10 +5,10 @@ import { useTheme } from "../theme/ThemeProvider";
 
 // Midnight Indigo glows: [rgb light, rgb dark, light alpha, dark alpha, left %, top].
 const LAYERS = [
-  { rgb: ["67,56,202", "129,140,248"], a: [0.2, 0.4], x: -0.3, y: -60 }, // primary
-  { rgb: ["139,92,246", "167,139,250"], a: [0.16, 0.34], x: 0.4, y: 200 }, // accent
-  { rgb: ["99,102,241", "99,102,241"], a: [0.18, 0.3], x: -0.35, y: 520 }, // secondary
-  { rgb: ["139,92,246", "167,139,250"], a: [0.12, 0.22], x: 0.45, y: 820 }, // accent
+  { rgb: ["67,56,202", "129,140,248"], a: [0.2, 0.1], x: -0.3, y: -60 }, // primary
+  { rgb: ["139,92,246", "167,139,250"], a: [0.16, 0.07], x: 0.4, y: 200 }, // accent
+  { rgb: ["99,102,241", "99,102,241"], a: [0.18, 0.06], x: -0.35, y: 520 }, // secondary
+  { rgb: ["139,92,246", "167,139,250"], a: [0.12, 0.04], x: 0.45, y: 820 }, // accent
 ] as const;
 
 type Layer = (typeof LAYERS)[number];
@@ -41,7 +41,7 @@ export function AmbientBackground() {
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {/* Smooth brand wash as the base, so the page reads as a gradient even before any glow. */}
       <LinearGradient
-        colors={dark ? ["#090D1A", "#0E1226", "#090D1A"] : ["#F8F9FE", "#F1F2FD", "#F8F9FE"]}
+        colors={dark ? ["#070B15", "#0A1020", "#070B15"] : ["#F8F9FE", "#F1F2FD", "#F8F9FE"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}

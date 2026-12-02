@@ -1,6 +1,2 @@
-import { Redirect } from "expo-router";
-
-/** Home lives at /home (stack page); the first tab is AI Study. */
-export default function Index() {
-  return <Redirect href="/study" />;
-}
+/** Hidden tab that shows Home inside the tab navigator, so the bottom tabs stay visible on app entry. */
+export { default } from "../home";

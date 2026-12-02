@@ -1,4 +1,5 @@
 import { adminAz } from "./admin.az";
+import { securityAz } from "./security.az";
 import { cvWebAz } from "./cv-web.az";
 import type { Messages } from "./en";
 
@@ -795,7 +796,7 @@ export const az = {
   brand: {
     logo: "UNIMATE.AZ loqosu",
     mark: "UNIMATE.AZ loqo işarəsi",
-    module: { aiStudy: "AI Study", campus: "Kampus", notes: "Qeydlər", planner: "Planlayıcı", career: "Karyera", gamification: "Oyunlaşdırma", profile: "Profil", settings: "Tənzimləmələr" },
+    module: { home: "Ana səhifə", aiStudy: "AI Study", campus: "Kampus", notes: "Qeydlər", planner: "Planlayıcı", career: "Karyera", gamification: "Oyunlaşdırma", profile: "Profil", settings: "Tənzimləmələr" },
     status: { success: "Uğurlu", info: "Məlumat", warning: "Xəbərdarlıq", error: "Xəta", pending: "Gözləyir", locked: "Kilidli" },
     file: { pdf: "PDF sənədi", docx: "Word sənədi", pptx: "PowerPoint təqdimatı", xlsx: "Excel cədvəli", image: "Şəkil", video: "Video", audio: "Səs", zip: "ZIP arxivi" },
   },
@@ -2019,7 +2020,7 @@ export const az = {
         pages: "Sənəd başına {n} səhifəyə qədər",
         feat: { flashcards: "Flashkartlar", quiz: "Viktorinalar", ocr: "OCR (şəkildən mətn)", export: "İxrac", priority_models: "Prioritet modellər" },
       },
-      deleteBody: "Hesabın və məlumatların 14 günlük möhlətdən sonra həmişəlik silinəcək. Bu müddətdə ləğv edə bilərsən.",
+      deleteBody: "Hesabın və məlumatların 14 günlük möhlətdən sonra həmişəlik silinəcək. Bu müddətdə ləğv edə bilərsən. Bu cihazdakı fayllar indi silinir və ləğv etsən belə bərpa olunmur.",
       deleteConfirm: "Silinməni tələb et",
       deletionPending: "Silinmə {date} tarixinə planlaşdırılıb.",
       cancelDeletion: "Silinməni ləğv et",
@@ -2222,6 +2223,7 @@ export const az = {
     moveDown: "Aşağı",
   },
   cvWeb: cvWebAz,
+  security: securityAz,
   lecture: {
     entry: "Mühazirəni yaz", entryHint: "Yaz, transkripsiya et, öyrən", title: "Mühazirə yazısı",
     start: "Başla", pause: "Fasilə", resume: "Davam et", stop: "Dayandır", cancel: "Ləğv et", transcribe: "Transkripsiya et", working: "Transkripsiya edilir…",

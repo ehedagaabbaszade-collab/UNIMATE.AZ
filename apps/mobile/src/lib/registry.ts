@@ -89,7 +89,7 @@ const byOrder = <T,>(get: (m: ModuleEntry) => T | undefined) => (a: ModuleEntry,
 export const MAX_PINS = 3;
 export const DEFAULT_PINS: readonly string[] = ["aiStudy", "career", "campus"];
 /** Bottom bar (founder decision 2026-12-02): AI Study, Planner, Career, Campus, then Profil (not a module). */
-export const FIXED_TABS: readonly string[] = ["aiStudy", "planner", "career", "campus"];
+export const FIXED_TABS: readonly string[] = ["planner", "career", "campus"];
 /** The Home grid is 3x3: when more than 9 tiles are registered, 8 are shown plus a "more" tile. */
 export const MAX_TILES = 9;
 

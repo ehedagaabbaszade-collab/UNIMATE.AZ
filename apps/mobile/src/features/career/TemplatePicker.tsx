@@ -52,7 +52,7 @@ export function TemplateGallery({ open, current, busy, actionLabel, onClose, onU
   const { height: wh, width: ww } = useWindowDimensions();
   // Columns from the usable width: 1 under 360dp (or very large text), 2 on phones, 3 on tablets. Gap-based widths, no percentages that overflow.
   const avail = Math.min(ww, CONTENT_MAX + 32) - 32;
-  const cols = avail < 300 ? 1 : avail < 560 ? 2 : 3;
+  const cols = ww < 360 ? 1 : avail < 560 ? 2 : 3;
   const cardW = Math.floor((avail - 16 * (cols - 1)) / cols);
   const lang = (CV_LANGUAGES as readonly string[]).includes(locale) ? (locale as CvLanguage) : "az";
   const sampleHtml = useMemo(() => (pm ? buildSampleHtml(pm.id, lang) : null), [pm, lang]);
@@ -86,8 +86,13 @@ export function TemplateGallery({ open, current, busy, actionLabel, onClose, onU
                   return (
                     <View key={m.id} style={{ width: cardW, gap: 4 }}>
                       <PressableScale accessibilityRole="button" accessibilityLabel={t(m.nameKey)} accessibilityState={{ selected }} onPress={() => setPreview(m.id)}>
-                        <View style={{ borderRadius: 12, borderWidth: selected ? 2 : 1, borderColor: selected ? theme.active : theme.border, overflow: "hidden" }}>
-                          <Image source={CV_PREVIEWS[m.id]} accessibilityIgnoresInvertColors style={{ width: "100%", aspectRatio: 400 / 566 }} resizeMode="cover" />
+                        <View style={{ borderRadius: 12, borderWidth: selected ? 3 : 1, borderColor: selected ? theme.active : theme.border, overflow: "hidden", backgroundColor: "#FFFFFF" }}>
+                          <Image source={CV_PREVIEWS[m.id]} accessibilityIgnoresInvertColors style={{ width: "100%", aspectRatio: 1 / 1.414 }} resizeMode="contain" />
+                          {selected ? (
+                            <View style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: theme.active, alignItems: "center", justifyContent: "center" }}>
+                              <AppText variant="label" style={{ color: theme.onPrimary }}>✓</AppText>
+                            </View>
+                          ) : null}
                         </View>
                       </PressableScale>
                       <AppText variant="label" numberOfLines={2}>

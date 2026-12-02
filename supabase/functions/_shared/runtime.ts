@@ -62,7 +62,17 @@ export async function authenticate(req: Request): Promise<string | null> {
   if (!m) return null;
   const client = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), { auth: { persistSession: false } });
   const { data, error } = await client.auth.getUser(m[1]!);
-  return error || !data.user ? null : data.user.id;
+  if (error || !data.user) return null;
+  // MFA: an aal1 token of a user with a verified factor is rejected (403). The token was just verified by Auth, so decoding the aal claim is safe.
+  let aal = "aal1";
+  try { aal = JSON.parse(atob(m[1]!.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))).aal ?? "aal1"; } catch { /* treated as aal1 */ }
+  if (aal !== "aal2") {
+    const userClient = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
+      auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${m[1]}` } } });
+    const { data: ok, error: mfaErr } = await userClient.rpc("mfa_ok");
+    if (mfaErr || ok !== true) throw new PipelineError("mfa_required", "Multi-factor verification required.");
+  }
+  return data.user.id;
 }
 
 export const serviceClient = (): SupabaseClient =>
@@ -156,6 +166,7 @@ export function errorResponse(req: Request, e: unknown): Response {
   if (e instanceof ProviderNotConfiguredError) return json(req, 503, { error: "ai_not_configured" });
   if (e instanceof PipelineError) {
     const status =
+      e.code === "mfa_required" ? 403 :
       e.code === "not_found" ? 404 :
       e.code === "quota_exceeded" || e.code === "budget_exceeded" || e.code === "rate_limited" ? 429 :
       e.code === "ai_not_configured" ? 503 :

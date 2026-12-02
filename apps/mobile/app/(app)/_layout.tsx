@@ -2,6 +2,7 @@ import { Redirect, Stack, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { kv, onboardingSkipKey } from "../../src/lib/storage";
 import { useReminderSync } from "../../src/features/planner/useReminderSync";
+import { MfaGate } from "../../src/features/security/MfaGate";
 import { LegalGate } from "../../src/features/legal/LegalGate";
 import { useAppMode } from "../../src/state/mode";
 import { useSession } from "../../src/state/session";
@@ -12,6 +13,14 @@ export const unstable_settings = { anchor: "(tabs)" };
 
 /** Signed-in area. A new account without an institution is sent to onboarding once (it can be skipped). */
 export default function AppLayout() {
+  return (
+    <MfaGate>
+      <AppLayoutInner />
+    </MfaGate>
+  );
+}
+
+function AppLayoutInner() {
   const { state } = useSession();
   const { theme } = useTheme();
   const pathname = usePathname();

@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type Componen
 import { requireOptionalNativeModule } from "expo";
 import Animated, { Easing, interpolate, withDelay, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { IconName } from "@unimate/ui/icons";
 import { EdgeNotice } from "../../components/EdgeNotice";
 import { GlassSurface } from "../../components/Glass";
@@ -242,7 +242,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
             {docs.loading && !docs.data ? (
               <Skeleton height={36} width={160} radius={18} />
             ) : doc ? (
-              <Pill label={doc.title} tone="accent" icon={<Icon name="materials" size={16} color="#FFFFFF" />} onPress={() => setPickerOpen(true)} />
+              <Pill label={doc.title} tone="accent" icon={<Icon name="materials" size={16} color={theme.mode === "dark" ? theme.primary : "#FFFFFF"} />} onPress={() => setPickerOpen(true)} />
             ) : null}
             <Pill label={t("mobile.aiStudy.myDocs")} onPress={() => router.push("/documents")} />
           </View>
@@ -251,7 +251,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
               {suggestions.map((s, i) => (
                 <Reveal key={s.icon} index={i} style={{ width: "47.5%", flexGrow: 1 }}>
-                  <PressableScale onPress={s.onPress} accessibilityRole="button" accessibilityLabel={`${s.title}. ${s.hint}`} style={{ minHeight: 132, padding: spacing.lg, borderRadius: radii.xl - 4, borderCurve: "continuous", backgroundColor: theme.card, justifyContent: "space-between" }}>
+                  <PressableScale onPress={s.onPress} accessibilityRole="button" accessibilityLabel={`${s.title}. ${s.hint}`} style={{ minHeight: 132, padding: spacing.lg, borderRadius: radii.xl - 4, borderCurve: "continuous", backgroundColor: theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.cardBorder, justifyContent: "space-between" }}>
                     <Icon name={s.icon} size={26} color={theme.active} />
                     <View style={{ gap: 2 }}>
                       <AppText style={{ fontWeight: "600", fontSize: 17 }}>{s.title}</AppText>
@@ -271,7 +271,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
               const pages = m.citations && m.citations.length > 0 ? pageLabels(m.citations) : "";
               return (
                 <Reveal key={m.id} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "88%" }}>
-                  <View style={{ backgroundColor: mine ? theme.ink : theme.card, borderRadius: radii.xl - 4, borderCurve: "continuous", paddingVertical: spacing.md, paddingHorizontal: spacing.lg, gap: 6 }}>
+                  <View style={{ backgroundColor: mine ? theme.ink : theme.card, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.cardBorder, borderRadius: radii.xl - 4, borderCurve: "continuous", paddingVertical: spacing.md, paddingHorizontal: spacing.lg, gap: 6 }}>
                     <Text selectable maxFontSizeMultiplier={1.6} style={{ color: mine ? "#FFFFFF" : theme.text, fontSize: 16, lineHeight: 23 }}>
                       {m.content}
                     </Text>

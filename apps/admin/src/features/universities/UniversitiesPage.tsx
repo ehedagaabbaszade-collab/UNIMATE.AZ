@@ -6,11 +6,12 @@ import { useState } from "react";
 import { Async, DataTable, PageHead, Pager, useActDialog, useAdminApi, type Column } from "../../components/kit";
 import type { UniversityRequestRow } from "../../lib/rpc";
 import { useAsync } from "../../lib/use-async";
+import { CustomEntriesView } from "./CustomEntriesView";
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
 const TONE = { pending: "warning", approved: "success", rejected: "danger", none: "neutral" } as const;
 
-export function UniversitiesPage() {
+function RequestsView() {
   const { t, dateTime } = useI18n();
   const api = useAdminApi();
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("approved");
@@ -59,7 +60,6 @@ export function UniversitiesPage() {
   ];
   return (
     <>
-      <PageHead title={t("admin.universities.title")} subtitle={t("admin.universities.subtitle")} />
       <div style={{ maxWidth: 260, marginBottom: "var(--space-4)" }}>
         <Select
           label={t("admin.common.status")}
@@ -85,6 +85,25 @@ export function UniversitiesPage() {
         )}
       </Async>
       {dialog}
+    </>
+  );
+}
+
+export function UniversitiesPage() {
+  const { t } = useI18n();
+  const [view, setView] = useState<"requests" | "custom">("requests");
+  return (
+    <>
+      <PageHead title={t("admin.universities.title")} subtitle={t("admin.universities.subtitle")} />
+      <span className="row" style={{ marginBottom: "var(--space-4)" }}>
+        <Button size="sm" variant={view === "requests" ? "primary" : "secondary"} onClick={() => setView("requests")}>
+          {t("admin.universities.custom.tabRequests")}
+        </Button>
+        <Button size="sm" variant={view === "custom" ? "primary" : "secondary"} onClick={() => setView("custom")}>
+          {t("admin.universities.custom.tab")}
+        </Button>
+      </span>
+      {view === "requests" ? <RequestsView /> : <CustomEntriesView />}
     </>
   );
 }

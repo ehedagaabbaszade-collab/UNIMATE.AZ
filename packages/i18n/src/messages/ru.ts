@@ -1,4 +1,5 @@
 import { adminRu } from "./admin.ru";
+import { securityRu } from "./security.ru";
 import { cvWebRu } from "./cv-web.ru";
 import type { Messages } from "./en";
 
@@ -795,7 +796,7 @@ export const ru = {
   brand: {
     logo: "Логотип UNIMATE.AZ",
     mark: "Знак UNIMATE.AZ",
-    module: { aiStudy: "AI Study", campus: "Кампус", notes: "Заметки", planner: "Планировщик", career: "Карьера", gamification: "Геймификация", profile: "Профиль", settings: "Настройки" },
+    module: { home: "Главная", aiStudy: "AI Study", campus: "Кампус", notes: "Заметки", planner: "Планировщик", career: "Карьера", gamification: "Геймификация", profile: "Профиль", settings: "Настройки" },
     status: { success: "Успешно", info: "Информация", warning: "Предупреждение", error: "Ошибка", pending: "В ожидании", locked: "Заблокировано" },
     file: { pdf: "Документ PDF", docx: "Документ Word", pptx: "Презентация PowerPoint", xlsx: "Таблица Excel", image: "Изображение", video: "Видео", audio: "Аудио", zip: "Архив ZIP" },
   },
@@ -2019,7 +2020,7 @@ export const ru = {
         pages: "До {n} страниц в документе",
         feat: { flashcards: "Карточки", quiz: "Тесты", ocr: "OCR (текст с изображений)", export: "Экспорт", priority_models: "Приоритетные модели" },
       },
-      deleteBody: "Аккаунт и данные будут удалены безвозвратно после 14-дневного льготного периода. В это время запрос можно отменить.",
+      deleteBody: "Аккаунт и данные будут удалены безвозвратно после 14-дневного льготного периода. В это время запрос можно отменить. Файлы на этом устройстве удаляются сейчас и не восстанавливаются, даже если вы отмените запрос.",
       deleteConfirm: "Запросить удаление",
       deletionPending: "Удаление запланировано на {date}.",
       cancelDeletion: "Отменить удаление",
@@ -2222,6 +2223,7 @@ export const ru = {
     moveDown: "Вниз",
   },
   cvWeb: cvWebRu,
+  security: securityRu,
   lecture: {
     entry: "Записать лекцию", entryHint: "Записать, расшифровать, учить", title: "Запись лекции",
     start: "Начать", pause: "Пауза", resume: "Продолжить", stop: "Стоп", cancel: "Отмена", transcribe: "Расшифровать", working: "Расшифровка…",

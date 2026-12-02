@@ -47,6 +47,20 @@ export const universityRequestRow = z.object({
 });
 export type UniversityRequestRow = z.infer<typeof universityRequestRow>;
 
+export const customAcademicRow = z.object({
+  entity: z.enum(["university", "major"]),
+  id: z.string(),
+  name: z.string(),
+  parent_name: nullableStr,
+  creator_count: num,
+  first_creator: nullableStr,
+  created_at: nullableStr,
+  profile_count: num,
+  review_status: z.enum(["merged", "rejected"]).nullable(),
+  total: num,
+});
+export type CustomAcademicRow = z.infer<typeof customAcademicRow>;
+
 export const subscriptionRow = z.object({
   id: z.string(),
   plan: planName,
@@ -297,6 +311,14 @@ export function createAdminApi(sb: SupabaseClient) {
     universityRequests: (status: string, page: number) => rpcPage(sb, "admin_list_university_requests", { p_status: status, ...off(page) }, universityRequestRow),
     reviewUniversity: (userId: string, universityId: string, approve: boolean, note: string) =>
       rpc(sb, "admin_review_university", { p_user: userId, p_university: universityId, p_approve: approve, p_note: note.trim() || null }, z.array(z.unknown())),
+    customAcademic: (state: string, page: number) => rpcPage(sb, "admin_list_custom_academic", { p_state: state, ...off(page) }, customAcademicRow),
+    reviewCustomAcademic: (entity: "university" | "major", id: string, action: "approve" | "reject" | "merge", target: string | null, reason: string) =>
+      rpc(sb, "admin_review_custom_academic", { p_entity: entity, p_id: id, p_action: action, p_target: target, p_reason: reason }, boolRpc),
+    /** Official (non-custom) merge targets. */
+    mergeTargets: async (entity: "university" | "major") =>
+      entity === "university"
+        ? (await readPage(sb.from("universities").select("id,name", { count: "exact" }).eq("is_custom", false).order("name").range(0, 499), z.object({ id: z.string(), name: z.string() }))).rows
+        : (await readPage(sb.from("majors").select("id,name", { count: "exact" }).eq("is_custom", false).order("name").range(0, 499), z.object({ id: z.string(), name: z.string() }))).rows,
     // ---- subscriptions
     expiring: (days: number, page: number) => rpcPage(sb, "admin_expiring_subscriptions", { p_days: days, ...off(page) }, expiringRow),
     subscriptionsByPlan: () => rpc(sb, "admin_subscriptions_by_plan", {}, planCountRow),

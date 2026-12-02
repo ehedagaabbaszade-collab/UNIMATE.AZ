@@ -49,7 +49,7 @@ export function GlassSurface({
   const { theme } = useTheme();
   const dark = theme.mode === "dark";
   // Translucent tint only: an opaque card colour over the blur read as a solid panel instead of glass.
-  const fill = dark ? (strong ? "rgba(25,34,58,0.55)" : "rgba(17,24,43,0.38)") : strong ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.5)";
+  const fill = dark ? (strong ? "rgba(27,38,66,0.96)" : "rgba(20,29,51,0.94)") : strong ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.5)";
   if (NATIVE_GLASS) {
     // Genuine iOS 26 Liquid Glass: UIGlassEffect rendered by the OS (via expo-glass-effect).
     return (
@@ -81,7 +81,7 @@ export function GlassSurface({
       {blur ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} /> : null}
       <LinearGradient
         pointerEvents="none"
-        colors={dark ? ["rgba(255,255,255,0.16)", "rgba(255,255,255,0)"] : ["rgba(255,255,255,0.9)", "rgba(255,255,255,0)"]}
+        colors={dark ? ["rgba(255,255,255,0.05)", "rgba(255,255,255,0)"] : ["rgba(255,255,255,0.9)", "rgba(255,255,255,0)"]}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.6, y: 0.55 }}
         style={StyleSheet.absoluteFill}
@@ -107,6 +107,6 @@ export function useNativeTabsLook() {
     shadowColor: theme.cardBorder,
     ...(NATIVE_GLASS ? {} : { iconColor: { default: theme.textMuted, selected: theme.active } }),
     labelStyle: { default: { ...(NATIVE_GLASS ? {} : { color: theme.textMuted }), ...(narrow ? { fontSize: 10 } : {}) }, selected: NATIVE_GLASS ? {} : { color: theme.active } },
-    ...(Platform.OS === "android" ? { backgroundColor: theme.bg, indicatorColor: theme.primarySoft, rippleColor: theme.primarySoft, labelVisibilityMode: "labeled" as const } : {}),
+    ...(Platform.OS === "android" ? { backgroundColor: dark ? theme.surface : theme.bg, indicatorColor: theme.primarySoft, rippleColor: theme.primarySoft, labelVisibilityMode: "labeled" as const } : {}),
   };
 }

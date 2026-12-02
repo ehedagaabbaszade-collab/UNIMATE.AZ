@@ -28,7 +28,7 @@ const icon = (id: string) => {
 
 /**
  * Bottom navigation: the system's native tab bar (Liquid Glass on iOS 26, Material 3 on Android).
- * Exactly five tabs: AI Study, Planner, Career, Campus, Profil. Every other tab file stays declared hidden so Expo
+ * Exactly five tabs: Home, Planner, Career, Campus, Profil (AI Study opens from Home). Every other tab file stays declared hidden so Expo
  * Router does not auto-add it; those modules open from Home / Settings via their stack pages.
  */
 export default function TabsLayout() {
@@ -39,6 +39,11 @@ export default function TabsLayout() {
   return (
     <TabInsetContext.Provider value={clearance}>
       <NativeTabs minimizeBehavior="onScrollDown" {...look}>
+        {/* Home is the first tab, so the app opens on it (founder decision 2026-12-03). */}
+        <NativeTabs.Trigger name="index">
+          <NativeTabs.Trigger.Label>{t("brand.module.home")}</NativeTabs.Trigger.Label>
+          {icon("home")}
+        </NativeTabs.Trigger>
         {fixed.map((m) => (
           <NativeTabs.Trigger key={m.id} name={tabRouteOf(m)}>
             <NativeTabs.Trigger.Label>{t(m.labelKey)}</NativeTabs.Trigger.Label>
@@ -49,7 +54,6 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Label>{t("brand.module.profile")}</NativeTabs.Trigger.Label>
           {icon("profile")}
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="index" hidden />
         <NativeTabs.Trigger name="pin-classes" hidden />
         {MODULES.filter((m) => !FIXED_TABS.includes(m.id)).map((m) => (
           <NativeTabs.Trigger key={m.id} name={tabRouteOf(m)} hidden />

@@ -321,10 +321,11 @@ export function HeroTitle({ muted, strong, count }: { muted: string; strong: str
 /** Fully round label: accent (indigo), ink (near-black) or plain (card) tone; a button when onPress is given. */
 export function Pill({ label, tone = "plain", onPress, icon }: { label: string; tone?: "accent" | "ink" | "plain"; onPress?: () => void; icon?: ReactNode }) {
   const { theme } = useTheme();
-  const bg = tone === "accent" ? theme.primary : tone === "ink" ? theme.ink : theme.card;
-  const fg = tone === "plain" ? theme.text : tone === "accent" ? theme.onPrimary : "#FFFFFF";
+  const darkAccent = tone === "accent" && theme.mode === "dark"; // dark: tinted brand surface, not a pale fill
+  const bg = darkAccent ? theme.primarySoft : tone === "accent" ? theme.primary : tone === "ink" ? theme.ink : theme.card;
+  const fg = tone === "plain" ? theme.text : darkAccent ? theme.primary : tone === "accent" ? theme.onPrimary : "#FFFFFF";
   const body = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.md + 2, borderRadius: radii.pill, backgroundColor: bg, alignSelf: "flex-start", borderWidth: tone === "plain" ? StyleSheet.hairlineWidth : 0, borderColor: theme.cardBorder }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: spacing.md + 2, borderRadius: radii.pill, backgroundColor: bg, alignSelf: "flex-start", borderWidth: tone === "plain" || darkAccent ? StyleSheet.hairlineWidth : 0, borderColor: darkAccent ? theme.primary : theme.cardBorder }}>
       {icon}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ color: fg, fontSize: fontSizes.sm, fontWeight: "600", flexShrink: 1 }}>
         {label}
@@ -356,7 +357,8 @@ export function PillRow<T extends string>({ label, value, onChange, options, rol
 /** 56px round action (ink, accent or plain) with a required accessibility label. */
 export function RoundAction({ icon, label, onPress, tone = "ink", disabled }: { icon: ReactNode; label: string; onPress: () => void; tone?: "ink" | "accent" | "plain"; disabled?: boolean }) {
   const { theme } = useTheme();
-  const bg = tone === "accent" ? theme.primary : tone === "ink" ? theme.ink : theme.card;
+  const darkAccent = tone === "accent" && theme.mode === "dark"; // dark: tinted brand surface, not a pale fill
+  const bg = darkAccent ? theme.primarySoft : tone === "accent" ? theme.primary : tone === "ink" ? theme.ink : theme.card;
   return (
     <PressableScale onPress={disabled ? undefined : onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: bg, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : 1 }}>
       {isValidElement(icon) ? cloneElement(icon as ReactElement<{ color?: string }>, { color: tone === "plain" ? theme.text : tone === "accent" ? theme.onPrimary : "#FFFFFF" }) : icon}

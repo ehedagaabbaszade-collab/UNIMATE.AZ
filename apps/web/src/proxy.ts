@@ -1,5 +1,7 @@
+import { buildCsp } from "@/lib/csp";
 import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { mfaRoute } from "@/lib/mfa";
 import { MODE_COOKIE, homeFor, parseMode } from "@/lib/mode";
 import { isAuthOnlyPath, isProtectedPath } from "@/lib/paths";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -10,7 +12,7 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
  * requests through so the app can render its "backend not configured" state.
  * Authorization is still enforced by RLS and by the (app) layout's server-side verified-claims check.
  */
-export async function proxy(request: NextRequest) {
+async function handle(request: NextRequest) {
   const env = getSupabaseEnv();
   if (!env) return NextResponse.next({ request });
 
@@ -32,10 +34,13 @@ export async function proxy(request: NextRequest) {
   });
 
   let signedIn: boolean;
+  let needsMfa = false;
   try {
     // getClaims verifies the JWT locally with the project's signing keys (no Auth round trip; symmetric keys fall back to one).
     const { data } = await supabase.auth.getClaims();
     signedIn = !!data?.claims.sub;
+    // A verified TOTP factor makes nextLevel aal2: the session must be lifted via /mfa before protected pages.
+    if (signedIn && data?.claims.aal !== "aal2" && isProtectedPath(pathname)) needsMfa = mfaRoute((await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data) === "challenge";
   } catch {
     signedIn = false;
   }
@@ -45,6 +50,13 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/sign-in";
     url.search = "";
     url.searchParams.set("next", pathname + request.nextUrl.search); // keep deep links like /planner?tab=exams; sign-in passes it through safeNext
+    return NextResponse.redirect(url);
+  }
+  if (needsMfa) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/mfa";
+    url.search = "";
+    url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   if (signedIn && isAuthOnlyPath(pathname)) {
@@ -60,6 +72,18 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  return response;
+}
+
+/** Adds a per-request nonce CSP: Next reads it from the request header and nonces its own scripts. */
+export async function proxy(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV !== "production", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, ocrCdn: true });
+  const headers = new Headers(request.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("content-security-policy", csp);
+  const response = await handle(new NextRequest(request, { headers }));
+  response.headers.set("content-security-policy", csp);
   return response;
 }
 

@@ -1,5 +1,6 @@
+import { buildCsp } from "./lib/csp";
 import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { decide, isPublicPath, toRole } from "./lib/guard";
 import { getSupabaseEnv } from "./lib/supabase/env";
 
@@ -9,7 +10,7 @@ import { getSupabaseEnv } from "./lib/supabase/env";
  * user's own JWT (server-side query). Pages and the layout repeat the check (src/lib/session.ts) and the database
  * re-checks inside every RPC. When the backend is not configured it passes through so the not-configured state renders.
  */
-export async function proxy(request: NextRequest) {
+async function handle(request: NextRequest) {
   const env = getSupabaseEnv();
   if (!env) return NextResponse.next({ request });
 
@@ -62,6 +63,18 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  return response;
+}
+
+/** Adds a per-request nonce CSP: Next reads it from the request header and nonces its own scripts. */
+export async function proxy(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV !== "production", supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, ocrCdn: false });
+  const headers = new Headers(request.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("content-security-policy", csp);
+  const response = await handle(new NextRequest(request, { headers }));
+  response.headers.set("content-security-policy", csp);
   return response;
 }
 

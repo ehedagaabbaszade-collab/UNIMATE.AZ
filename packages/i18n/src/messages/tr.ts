@@ -1,4 +1,5 @@
 import { adminTr } from "./admin.tr";
+import { securityTr } from "./security.tr";
 import { cvWebTr } from "./cv-web.tr";
 import type { Messages } from "./en";
 
@@ -795,7 +796,7 @@ export const tr = {
   brand: {
     logo: "UNIMATE.AZ logosu",
     mark: "UNIMATE.AZ marka simgesi",
-    module: { aiStudy: "AI Study", campus: "Kampüs", notes: "Notlar", planner: "Planlayıcı", career: "Kariyer", gamification: "Oyunlaştırma", profile: "Profil", settings: "Ayarlar" },
+    module: { home: "Ana sayfa", aiStudy: "AI Study", campus: "Kampüs", notes: "Notlar", planner: "Planlayıcı", career: "Kariyer", gamification: "Oyunlaştırma", profile: "Profil", settings: "Ayarlar" },
     status: { success: "Başarılı", info: "Bilgi", warning: "Uyarı", error: "Hata", pending: "Bekliyor", locked: "Kilitli" },
     file: { pdf: "PDF belgesi", docx: "Word belgesi", pptx: "PowerPoint sunumu", xlsx: "Excel tablosu", image: "Görsel", video: "Video", audio: "Ses", zip: "ZIP arşivi" },
   },
@@ -2019,7 +2020,7 @@ export const tr = {
         pages: "Belge başına {n} sayfaya kadar",
         feat: { flashcards: "Bilgi kartları", quiz: "Sınavlar", ocr: "OCR (görselden metin)", export: "Dışa aktarma", priority_models: "Öncelikli modeller" },
       },
-      deleteBody: "Hesabın ve verilerin 14 günlük bekleme süresinden sonra kalıcı olarak silinir. Bu sürede iptal edebilirsin.",
+      deleteBody: "Hesabın ve verilerin 14 günlük bekleme süresinden sonra kalıcı olarak silinir. Bu sürede iptal edebilirsin. Bu cihazdaki dosyalar şimdi silinir ve iptal etsen bile geri yüklenmez.",
       deleteConfirm: "Silmeyi talep et",
       deletionPending: "Silme {date} tarihine planlandı.",
       cancelDeletion: "Silmeyi iptal et",
@@ -2222,6 +2223,7 @@ export const tr = {
     moveDown: "Aşağı",
   },
   cvWeb: cvWebTr,
+  security: securityTr,
   lecture: {
     entry: "Dersi kaydet", entryHint: "Kaydet, yazıya dök, çalış", title: "Ders kaydı",
     start: "Başla", pause: "Duraklat", resume: "Devam et", stop: "Durdur", cancel: "İptal", transcribe: "Yazıya dök", working: "Yazıya dökülüyor…",

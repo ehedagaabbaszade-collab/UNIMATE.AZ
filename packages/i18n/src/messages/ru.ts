@@ -1778,7 +1778,7 @@ export const ru = {
       subscription: {
         recommended: "Рекомендуем",
         toFREE: "Перейти на Free",
-        toPLUS: "Перейти на Plus",
+        toPLUS: "Перейти на Плюс",
         cancelTitle: "Отменить месячную подписку",
         loseHead: "Ты потеряешь",
         loseAi: "AI-сообщений в день: {from} → {to}",
@@ -1812,7 +1812,7 @@ export const ru = {
         price: "{amount} ₼",
         soonTitle: "Оплата скоро",
         soon: "Оплата картой и Apple Pay скоро станет доступна.",
-        name: { FREE: "Бесплатный", PLUS: "Plus", PRO: "Pro", GROUP: "Группа" },
+        name: { FREE: "Бесплатный", PLUS: "Плюс", PRO: "Про", GROUP: "Группа" },
         sub: { FREE: "Основные возможности для старта", PLUS: "Для серьёзной учёбы", PRO: "Максимальные лимиты и приоритетные модели" },
         ai: "{n} AI-сообщений в день",
         docs: "{n} документов в месяц",

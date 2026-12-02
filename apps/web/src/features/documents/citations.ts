@@ -38,6 +38,11 @@ export function segmentAnswer(answer: string, citations: readonly StructuredCita
 
 export const isUngroundedAnswer = (answer: string) => answer.startsWith(NOT_GROUNDED_PREFIX);
 
+/** How a chunk position is named: PDF = page, DOCX = section (paragraph block, shown as §N), PPTX = slide. */
+export type CiteUnit = "page" | "section" | "slide";
+export const citeUnit = (mime: string | null | undefined): CiteUnit =>
+  mime?.includes("wordprocessingml") ? "section" : mime?.includes("presentationml") ? "slide" : "page";
+
 export function pageLabel(c: Pick<StructuredCitation, "page_start" | "page_end">): { kind: "none" } | { kind: "single"; n: number } | { kind: "range"; a: number; b: number } {
   if (c.page_start == null) return { kind: "none" };
   if (c.page_end == null || c.page_end === c.page_start) return { kind: "single", n: c.page_start };

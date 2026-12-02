@@ -6,6 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { DOCUMENT_MIME_TYPES } from "../../lib/documents";
 import { processDocument } from "../../lib/edge-client";
 import type { EdgeError } from "../../lib/edge";
+import { existsLocal, readLocal, removeLocal, saveLocal } from "../../lib/local-files";
 import { precheckFile, storagePathFor } from "../../lib/upload";
 
 export interface PickedFile {
@@ -36,7 +37,8 @@ export async function pickImage(): Promise<PickedFile | null> {
 
 /**
  * Pre-validates with core validateUpload (via precheckFile; the server stays the authority), then follows the web flow:
- * insert documents row (pending_upload) -> upload to the private 'documents' bucket at `<uid>/<uuid>.<ext>` ->
+ * insert documents row (pending_upload) -> copy the original to device storage (the permanent home) -> upload to the
+ * private 'documents' bucket at `<uid>/<uuid>.<ext>` as TRANSIENT staging (process-document deletes it) ->
  * status 'uploaded' (the only change a client may make) -> process-document edge function.
  */
 export async function uploadDocument(sb: SupabaseClient, userId: string, file: PickedFile): Promise<UploadOutcome> {
@@ -52,15 +54,22 @@ export async function uploadDocument(sb: SupabaseClient, userId: string, file: P
   const path = storagePathFor(userId, Crypto.randomUUID(), check.extension);
   const ins = await sb
     .from("documents")
-    .insert({ user_id: userId, title: check.title, original_filename: file.name, storage_path: path, mime_type: check.mimeType, size_bytes: bytes.byteLength, idempotency_key: Crypto.randomUUID() })
+    .insert({ user_id: userId, title: check.title, original_filename: file.name, storage_path: path, mime_type: check.mimeType, size_bytes: bytes.byteLength, idempotency_key: Crypto.randomUUID(), local_original: true })
     .select("id")
     .single<{ id: string }>();
   if (ins.error) return { kind: "failed", message: ins.error.message };
   const docId = ins.data.id;
 
+  try {
+    await saveLocal(userId, docId, check.extension, bytes);
+  } catch (e) {
+    await sb.from("documents").delete().eq("id", docId);
+    return { kind: "failed", message: e instanceof Error ? e.message : "" };
+  }
   const up = await sb.storage.from("documents").upload(path, bytes, { contentType: check.mimeType, upsert: false });
   if (up.error) {
     await sb.from("documents").delete().eq("id", docId);
+    removeLocal(userId, docId);
     return { kind: "failed", message: up.error.message };
   }
   const upd = await sb.from("documents").update({ status: "uploaded" }).eq("id", docId);
@@ -68,4 +77,18 @@ export async function uploadDocument(sb: SupabaseClient, userId: string, file: P
 
   const proc = await processDocument(docId);
   return { kind: "uploaded", documentId: docId, processError: proc.ok ? null : proc.error };
+}
+
+export type ResendOutcome = { kind: "no_local" } | { kind: "failed"; message: string } | { kind: "sent"; processError: EdgeError | null };
+
+/** Retry: the staging object is gone after processing, so re-upload it from the device copy, then process again. */
+export async function resendFromLocal(sb: SupabaseClient, uid: string, d: { id: string; storage_path: string; mime_type: string }): Promise<ResendOutcome> {
+  if (!existsLocal(uid, d.id)) return { kind: "no_local" };
+  const bytes = await readLocal(uid, d.id);
+  if (!bytes) return { kind: "no_local" };
+  await sb.storage.from("documents").remove([d.storage_path]); // a leftover staging object would make the upload conflict
+  const up = await sb.storage.from("documents").upload(d.storage_path, bytes, { contentType: d.mime_type, upsert: false });
+  if (up.error) return { kind: "failed", message: up.error.message };
+  const proc = await processDocument(d.id);
+  return { kind: "sent", processError: proc.ok ? null : proc.error };
 }

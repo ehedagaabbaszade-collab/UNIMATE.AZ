@@ -415,7 +415,7 @@ describe("follows and profile", () => {
     expect((await notifs(B, "campus_new_follower")).filter((x) => x.params.user_id === C).length).toBe(1);
     const prof = (await one(A, "select public.campus_profile($1) as p", [B])).p;
     expect(prof).toMatchObject({ follower_count: 1, is_following: false, display_name: "User2" });
-    expect(Object.keys(prof).sort()).toEqual(["bio", "discoverable", "display_name", "follower_count", "following_count", "id", "is_following", "is_self", "post_count", "university_id", "university_name", "username"]);
+    expect(Object.keys(prof).sort()).toEqual(["avatar_url", "bio", "discoverable", "display_name", "follower_count", "following_count", "id", "is_following", "is_self", "major_name", "post_count", "university_id", "university_name", "username"]);
     await fails(C, "select public.follow_user($1)", [C]);
     await fails(C, "select public.follow_user(gen_random_uuid())");
   });

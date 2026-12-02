@@ -21,14 +21,19 @@ function KindView({ documentId, kind }: { documentId: string; kind: Kind }) {
   );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<EdgeError | null>(null);
+  const [partial, setPartial] = useState<{ used: number; total: number } | null>(null);
 
   async function generate() {
     setBusy(true);
     setErr(null);
+    setPartial(null);
     const res = await generateSummary(documentId, kind, locale);
     setBusy(false);
     if (!res.ok) setErr(res.error);
-    else rows.reload();
+    else {
+      setPartial(res.data.truncated && res.data.sections ? res.data.sections : null);
+      rows.reload();
+    }
   }
 
   const latest = rows.data?.[0];
@@ -47,6 +52,7 @@ function KindView({ documentId, kind }: { documentId: string; kind: Kind }) {
         <p className="um-muted">{t("summary.none", { kind: t(`summary.${kind}`).toLocaleLowerCase(locale) })}</p>
       )}
       {err ? <EdgeNotice error={err} /> : null}
+      {partial ? <p className="warn-box" role="status">{t("summary.partial", partial)}</p> : null}
       <div>
         <Button onClick={generate} loading={busy} variant={latest ? "secondary" : "primary"}>
           {busy ? t("summary.generating") : latest ? t("summary.regenerate") : t("summary.generate")}

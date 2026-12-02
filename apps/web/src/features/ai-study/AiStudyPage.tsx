@@ -8,14 +8,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { EdgeNotice } from "@/components/EdgeNotice";
 import { useUser } from "@/components/user";
+import { useAiNotice } from "@/features/documents/AiNotice";
 import type { DocumentRow } from "@/lib/db";
 import { edgeErrorMessageKey, type EdgeError, type StructuredCitation } from "@/lib/edge";
 import { askDocument, generateSummary, processDocument } from "@/lib/edge-client";
+import { LocalFilesUnsupportedError, removeLocal, saveLocal } from "@/lib/local-files";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { unwrap, useAsync } from "@/lib/use-async";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { DOC_COLUMNS, isInFlight } from "@/features/documents/DocumentsList";
 import { precheckFile, storagePathFor } from "@/features/documents/upload";
+import { citeUnit } from "@/features/documents/citations";
 import { pageLabels } from "./helpers";
 import s from "./AiStudyPage.module.css";
 
@@ -95,20 +98,29 @@ export function AiStudyPage() {
   const openDoc = () => (doc ? router.push(`/documents/${doc.id}`) : toast(t("mobile.aiStudy.needDoc"), "info"));
 
   // Same rules as the documents page (precheckFile, same insert/upload/status steps).
+  const aiNotice = useAiNotice();
   async function onFile(file: File) {
     setUploadError(null);
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
     const check = precheckFile({ name: file.name, size: file.size, mimeType: file.type, head });
     if (!check.ok) return setUploadError(t(`documents.upload_errors.${check.error}` as MessageKey));
+    if (!(await aiNotice.ask())) return;
     setUploading(true);
     const sb = getBrowserClient();
     const path = storagePathFor(user.id, crypto.randomUUID(), check.extension);
     try {
-      const ins = await sb.from("documents").insert({ user_id: user.id, title: check.title, original_filename: file.name, storage_path: path, mime_type: check.mimeType, size_bytes: file.size, idempotency_key: crypto.randomUUID() }).select("id").single<{ id: string }>();
+      const ins = await sb.from("documents").insert({ user_id: user.id, title: check.title, original_filename: file.name, storage_path: path, mime_type: check.mimeType, size_bytes: file.size, idempotency_key: crypto.randomUUID(), local_original: true }).select("id").single<{ id: string }>();
       if (ins.error) throw new Error(ins.error.message);
+      try {
+        await saveLocal(user.id, ins.data.id, file);
+      } catch (e) {
+        await sb.from("documents").delete().eq("id", ins.data.id);
+        throw e instanceof LocalFilesUnsupportedError ? new Error(t("documents.localUnsupported")) : e;
+      }
       const up = await sb.storage.from("documents").upload(path, file, { contentType: check.mimeType, upsert: false });
       if (up.error) {
         await sb.from("documents").delete().eq("id", ins.data.id);
+        await removeLocal(user.id, ins.data.id).catch(() => {});
         throw new Error(up.error.message);
       }
       const upd = await sb.from("documents").update({ status: "uploaded" }).eq("id", ins.data.id);
@@ -136,6 +148,7 @@ export function AiStudyPage() {
 
   return (
     <div className={s.page}>
+      {aiNotice.dialog}
       <div className={s.column}>
         <h1 className={s.hero}>
           <span className={s.muted}>{t("mobile.aiStudy.heroMuted")}</span>
@@ -189,7 +202,7 @@ export function AiStudyPage() {
 
         <div className={s.list} aria-live="polite">
           {messages.map((m) => {
-            const pages = m.citations?.length ? pageLabels(m.citations, t) : "";
+            const pages = m.citations?.length ? pageLabels(m.citations, t, citeUnit(doc?.mime_type)) : "";
             return (
               <div key={m.id} className={`${s.bubble} ${m.role === "user" ? s.mine : s.theirs}`}>
                 <p className={s.text}>{m.content}</p>

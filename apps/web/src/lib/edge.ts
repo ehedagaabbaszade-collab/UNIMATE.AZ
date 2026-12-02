@@ -27,7 +27,8 @@ export const askResultSchema = z.object({
 });
 export type AskResult = z.infer<typeof askResultSchema>;
 
-const generated = <T extends z.ZodType>(output: T) => z.object({ output, cached: z.boolean(), promptVersion: z.number() });
+const generated = <T extends z.ZodType>(output: T) =>
+  z.object({ output, cached: z.boolean(), promptVersion: z.number(), truncated: z.boolean().default(false), sections: z.object({ used: z.number(), total: z.number() }).optional() });
 export const summaryResultSchema = generated(z.object({ summary: z.string(), key_points: z.array(z.string()) }));
 // The server persists the quiz and returns ids + prompts + options ONLY: the answer key never reaches the client.
 export const quizResultSchema = generated(

@@ -1,15 +1,15 @@
-import { absenceStatus, examTargets, type AbsenceLevel, type GradingRules } from "@unimate/core";
+import { absenceStatus, examTargets, newUuid, type AbsenceLevel, type GradingRules } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, View } from "react-native";
-import { AppText, Badge, Button, Card, Dialog, EmptyState, ExpandCard, Input, Reveal, SkeletonCard } from "../../components/ui";
-import { newId, useLocalValue } from "../../lib/local-store";
+import { AppText, Badge, Button, Card, Dialog, EmptyState, ExpandCard, Input, Notice, Reveal, SkeletonCard } from "../../components/ui";
+import { LoadError } from "../../components/LoadError";
 import { haptic, useReducedMotion } from "../../lib/motion";
-import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { MIN_TOUCH, radii, spacing } from "../../theme/tokens";
 
-import { EMPTY_COURSES as EMPTY, coursesKey, coursesStoreSchema as storeSchema, type Course } from "./store";
+import { useCoursesStore } from "./api";
+import type { Course } from "./store";
 
 const TONE: Record<AbsenceLevel, "success" | "warning" | "danger"> = { ok: "success", warn: "warning", over: "danger" };
 const int = (s: string) => (/^\d{1,3}$/.test(s.trim()) ? Number(s.trim()) : null);
@@ -143,8 +143,7 @@ function CourseCard({ course, rules, onChange, onDelete }: { course: Course; rul
 export function CoursesScreen() {
   const { t } = useI18n();
   const { theme } = useTheme();
-  const { user } = useUser();
-  const store = useLocalValue(coursesKey(user.id), storeSchema, EMPTY);
+  const store = useCoursesStore();
   const { courses, rules } = store.value;
   const [name, setName] = useState("");
   const [hours, setHours] = useState("60");
@@ -161,7 +160,7 @@ export function CoursesScreen() {
     if (!name.trim()) return setFormError(t("semester.nameRequired"));
     if (h === null || h < 1 || h > 600) return setFormError(t("semester.hoursInvalid"));
     if (courses.length >= 40) return setFormError(t("semester.tooMany"));
-    if (!store.update((s) => ({ ...s, courses: [...s.courses, { id: newId(), name: name.trim().slice(0, 120), totalHours: h, missedHours: 0, semesterScore: null }] }))) {
+    if (!store.update((s) => ({ ...s, courses: [...s.courses, { id: newUuid(), name: name.trim().slice(0, 120), totalHours: h, missedHours: 0, semesterScore: null }] }))) {
       haptic.error();
       return setFormError(t("common.genericError"));
     }
@@ -182,10 +181,12 @@ export function CoursesScreen() {
   }
 
   if (!store.ready) return <SkeletonCard lines={3} />;
+  if (store.error === "load") return <LoadError onRetry={store.reload} />;
 
   return (
     <View style={{ gap: spacing.lg }}>
       <AppText muted>{t("semester.subtitle")}</AppText>
+      {store.error === "save" ? <Notice text={t("common.syncSaveError")} /> : null}
       {courses.length > 0 ? (
         <View style={{ flexDirection: "row", gap: spacing.md }}>
           <Card style={{ flex: 1 }}>

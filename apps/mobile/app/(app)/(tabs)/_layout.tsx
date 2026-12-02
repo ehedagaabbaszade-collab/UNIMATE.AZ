@@ -2,14 +2,12 @@ import { useT } from "@unimate/i18n/react";
 import { usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { TabInsetContext, useNativeTabsLook, useTabBarClearance } from "../../../src/components/Glass";
-import { MODULES, pinnedModules, tabRouteOf } from "../../../src/lib/registry";
-import { usePins } from "../../../src/state/pins";
-import { useUser } from "../../../src/state/session";
+import { FIXED_TABS, MODULES, tabRouteOf } from "../../../src/lib/registry";
 
 /** Native tab symbols per module id (+ home/more): SF Symbols on iOS, Material icons on Android. Unknown ids fall back to a dot. */
 const ICONS: Record<string, { sf: string; md: string }> = {
   home: { sf: "house.fill", md: "home" },
-  more: { sf: "square.grid.2x2.fill", md: "apps" },
+  profile: { sf: "person.crop.circle.fill", md: "person" },
   aiStudy: { sf: "sparkles", md: "auto_awesome" },
   notes: { sf: "doc.text.fill", md: "description" },
   campus: { sf: "building.columns.fill", md: "school" },
@@ -31,16 +29,13 @@ const icon = (id: string) => {
 
 /**
  * Bottom navigation: the system's native tab bar (Liquid Glass on iOS 26, Material 3 on Android).
- * Home + the user's pinned modules (default AI Study, Career, Campus) + More. Every module has a tab file, so pinning
- * from More only flips `hidden`; unpinned modules stay declared hidden so Expo Router does not auto-add them.
+ * Exactly five tabs: AI Study, Planner, Career, Campus, Profil. Every other tab file stays declared hidden so Expo
+ * Router does not auto-add it; those modules open from Home / Settings via their stack pages.
  */
 export default function TabsLayout() {
   const t = useT();
   const clearance = useTabBarClearance();
-  const { user } = useUser();
-  const { ids } = usePins(user.id);
-  const pinned = pinnedModules(ids);
-  const pinnedIds = new Set(pinned.map((m) => m.id));
+  const fixed = FIXED_TABS.flatMap((id) => MODULES.find((m) => m.id === id) ?? []);
   // AI Study replaces the tab bar with its own Safari-style composer, so the system bar is hidden there.
   const onStudy = usePathname() === "/study";
   const look = useNativeTabsLook();
@@ -49,21 +44,19 @@ export default function TabsLayout() {
   return (
     <TabInsetContext.Provider value={clearance}>
       <NativeTabs hidden={onStudy} minimizeBehavior="onScrollDown" {...look}>
-        <NativeTabs.Trigger name="index">
-          <NativeTabs.Trigger.Label>{t("nav.dashboard")}</NativeTabs.Trigger.Label>
-          {icon("home")}
-        </NativeTabs.Trigger>
-        {pinned.map((m) => (
+        {fixed.map((m) => (
           <NativeTabs.Trigger key={m.id} name={tabRouteOf(m)}>
             <NativeTabs.Trigger.Label>{t(m.labelKey)}</NativeTabs.Trigger.Label>
             {icon(m.id)}
           </NativeTabs.Trigger>
         ))}
-        <NativeTabs.Trigger name="more">
-          <NativeTabs.Trigger.Label>{t("nav.more")}</NativeTabs.Trigger.Label>
-          {icon("more")}
+        <NativeTabs.Trigger name="me">
+          <NativeTabs.Trigger.Label>{t("brand.module.profile")}</NativeTabs.Trigger.Label>
+          {icon("profile")}
         </NativeTabs.Trigger>
-        {MODULES.filter((m) => !pinnedIds.has(m.id)).map((m) => (
+        <NativeTabs.Trigger name="index" hidden />
+        <NativeTabs.Trigger name="pin-classes" hidden />
+        {MODULES.filter((m) => !FIXED_TABS.includes(m.id)).map((m) => (
           <NativeTabs.Trigger key={m.id} name={tabRouteOf(m)} hidden />
         ))}
       </NativeTabs>

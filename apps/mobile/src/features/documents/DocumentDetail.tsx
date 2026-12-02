@@ -1,16 +1,18 @@
 import { LOCALES, LOCALE_NAMES, type Locale } from "@unimate/i18n";
 import { useI18n } from "@unimate/i18n/react";
 import { useRouter } from "expo-router";
+import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
 import { EdgeNotice } from "../../components/EdgeNotice";
 import { AppText, Badge, Button, Card, EmptyState, ErrorState, Input, Notice, Screen, ScreenHeader, Segmented, Skeleton } from "../../components/ui";
-import { pageLabel, segmentAnswer } from "../../lib/citations";
+import { citeUnit, pageLabel, segmentAnswer } from "../../lib/citations";
 import type { ChunkRow, DocumentRow, MessageRow, QuizRow, SummaryRow } from "../../lib/db";
 import { DOC_COLUMNS, POLL_MS, STATUS_TONE, isInFlight } from "../../lib/documents";
 import { citationSchema, type EdgeError, type StructuredCitation } from "../../lib/edge";
 import { askDocument, generateQuizMaterial, generateSummary } from "../../lib/edge-client";
+import { localUri } from "../../lib/local-files";
 import { questionSchema } from "../../lib/schemas";
 import { unwrap, useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
@@ -29,14 +31,19 @@ function SummaryPanel({ documentId, language }: { documentId: string; language: 
   const rows = useAsync<SummaryRow[]>(async () => unwrap(await sb.from("summaries").select("id,kind,content,created_at").eq("document_id", documentId).eq("kind", kind).order("created_at", { ascending: false }).limit(1)), [documentId, kind]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<EdgeError | null>(null);
+  const [partial, setPartial] = useState<{ used: number; total: number } | null>(null);
 
   async function generate() {
     setBusy(true);
     setErr(null);
+    setPartial(null);
     const res = await generateSummary(documentId, kind, language);
     setBusy(false);
     if (!res.ok) setErr(res.error);
-    else rows.reload();
+    else {
+      setPartial(res.data.truncated && res.data.sections ? res.data.sections : null);
+      rows.reload();
+    }
   }
   const latest = rows.data?.[0];
   return (
@@ -55,6 +62,7 @@ function SummaryPanel({ documentId, language }: { documentId: string; language: 
         <AppText muted>{t("summary.none", { kind: t(`summary.${kind}`).toLocaleLowerCase(locale) })}</AppText>
       )}
       {err ? <EdgeNotice error={err} /> : null}
+      {partial ? <Notice text={t("summary.partial", partial)} /> : null}
       <Button title={busy ? t("summary.generating") : latest ? t("summary.regenerate") : t("summary.generate")} loading={busy} variant={latest ? "secondary" : "primary"} onPress={generate} />
     </View>
   );
@@ -100,7 +108,7 @@ function CitedAnswer({ answer, citations, onSelect, selectedId }: { answer: stri
   );
 }
 
-function ChatPanel({ documentId }: { documentId: string }) {
+function ChatPanel({ documentId, mime }: { documentId: string; mime?: string }) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const { supabase: sb } = useUser();
@@ -173,7 +181,7 @@ function ChatPanel({ documentId }: { documentId: string }) {
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <AppText variant="label">
               {t("chat.sourceTitle")}
-              {sp?.kind === "single" ? ` · ${t("chat.pageSingle", { n: sp.n })}` : sp?.kind === "range" ? ` · ${t("chat.pageRange", { a: sp.a, b: sp.b })}` : ""}
+              {sp?.kind === "single" ? ` · ${t(`chat.${citeUnit(mime)}Single`, { n: sp.n })}` : sp?.kind === "range" ? ` · ${t(`chat.${citeUnit(mime)}Range`, { a: sp.a, b: sp.b })}` : ""}
             </AppText>
             <Button small variant="ghost" title={t("common.close")} onPress={() => { setSource(null); setSelected(null); }} />
           </View>
@@ -231,6 +239,14 @@ function QuizPanel({ documentId, language }: { documentId: string; language: Loc
 }
 
 // ------------------------------------------------------------------ screen
+/** Opens the original from device storage (system share/open sheet); says so when it lives on another device. */
+function OriginalFile({ d }: { d: DocumentRow }) {
+  const { t } = useI18n();
+  const uri = localUri(useUser().user.id, d.id);
+  if (!uri) return <Notice tone="info" text={t("documents.originalOnOtherDevice")} />;
+  return <Button small variant="secondary" title={t("documents.openOriginal")} onPress={() => void Sharing.shareAsync(uri, { mimeType: d.mime_type })} />;
+}
+
 export function DocumentDetail({ documentId }: { documentId: string }) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -272,6 +288,7 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
               </AppText>
             ) : null}
           </View>
+          <OriginalFile d={d} />
           {d.status === "failed" ? (
             <ErrorState title={t("documents.failedTitle")} description={d.error ?? undefined} />
           ) : d.status !== "ready" ? (
@@ -305,7 +322,7 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
                 ]}
               />
               {tab === "summary" ? <SummaryPanel documentId={d.id} language={outLang} /> : null}
-              {tab === "chat" ? <ChatPanel documentId={d.id} /> : null}
+              {tab === "chat" ? <ChatPanel documentId={d.id} mime={d.mime_type} /> : null}
               {tab === "quiz" ? <QuizPanel documentId={d.id} language={outLang} /> : null}
               {tab === "cards" ? <CardsView documentId={d.id} outputLanguage={outLang} /> : null}
             </>

@@ -1,7 +1,7 @@
 import { useI18n } from "@unimate/i18n/react";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import { AppText, Button, Card, EmptyState, ErrorState, Screen, ScreenHeader, Skeleton, useOnline } from "../../components/ui";
 import { useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
@@ -46,13 +46,21 @@ export function UserScreen({ id }: { id: string }) {
     <Screen>
       <ScreenHeader title={t("campus.profile.title")} onBack={back} />
       <Card>
-        <AppText variant="title" accessibilityRole="header">
-          {name}
-        </AppText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {p.avatar_url ? <Image source={{ uri: p.avatar_url }} accessibilityIgnoresInvertColors accessibilityLabel={name} style={{ width: 56, height: 56, borderRadius: 28 }} /> : null}
+          <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
+            {name}
+          </AppText>
+        </View>
         {p.username ? <AppText muted>@{p.username}</AppText> : null}
         {p.university_name ? (
           <AppText variant="caption" muted>
             {t("campus.profile.university")}: {p.university_name}
+          </AppText>
+        ) : null}
+        {p.major_name ? (
+          <AppText variant="caption" muted>
+            {t("campus.profile.major")}: {p.major_name}
           </AppText>
         ) : null}
         {visible ? (

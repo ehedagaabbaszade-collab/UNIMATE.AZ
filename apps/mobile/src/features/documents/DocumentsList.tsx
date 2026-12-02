@@ -7,11 +7,13 @@ import type { IconName } from "@unimate/ui/icons";
 import { AppText, Button, EmptyState, ErrorState, ListGroup, ListRow, Notice, Screen, ScreenHeader, Skeleton, useToast } from "../../components/ui";
 import type { DocumentRow } from "../../lib/db";
 import { DOC_COLUMNS, POLL_MS, STATUS_TONE, anyInFlight } from "../../lib/documents";
-import { processDocument } from "../../lib/edge-client";
 import { edgeErrorMessageKey } from "../../lib/edge";
+import { removeLocal } from "../../lib/local-files";
 import { unwrap, useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
+import { DeviceStorage } from "./DeviceStorage";
+import { resendFromLocal } from "./upload-flow";
 import { UsageMeter } from "./UsageMeter";
 
 const FILE_ICON: Record<string, IconName> = {
@@ -27,7 +29,7 @@ export function DocumentsList() {
   const { t, date, locale } = useI18n();
   const router = useRouter();
   const { theme } = useTheme();
-  const { supabase: sb } = useUser();
+  const { user, supabase: sb } = useUser();
   const { toast } = useToast();
   const docs = useAsync<DocumentRow[]>(async () => unwrap(await sb.from("documents").select(DOC_COLUMNS).order("created_at", { ascending: false })), []);
 
@@ -40,16 +42,20 @@ export function DocumentsList() {
     return () => clearInterval(id);
   }, [inFlight, reload]);
 
+  const [storageVersion, setStorageVersion] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [retryErr, setRetryErr] = useState<Record<string, string>>({});
   /** Restarts processing for a document stuck in "uploaded"/"failed"; the server's reason stays on screen. */
   async function retry(d: DocumentRow) {
     setBusyId(d.id);
     setRetryErr((m) => ({ ...m, [d.id]: "" }));
-    const r = await processDocument(d.id);
+    const r = await resendFromLocal(sb, user.id, d).catch((e): Awaited<ReturnType<typeof resendFromLocal>> => ({ kind: "failed", message: e instanceof Error ? e.message : "" }));
     setBusyId(null);
-    if (r.ok) toast(t("documents.uploaded"), "success");
-    else setRetryErr((m) => ({ ...m, [d.id]: t(edgeErrorMessageKey(r.error), { message: r.error.message ?? "" }) }));
+    const fail = (msg: string) => setRetryErr((m) => ({ ...m, [d.id]: msg }));
+    if (r.kind === "no_local") fail(t("documents.retryNoLocal"));
+    else if (r.kind === "failed") fail(r.message || t("common.genericError"));
+    else if (r.processError) fail(t(edgeErrorMessageKey(r.processError), { message: r.processError.message ?? "" }));
+    else toast(t("documents.uploaded"), "success");
     docs.reload();
   }
 
@@ -60,10 +66,17 @@ export function DocumentsList() {
         text: t("common.delete"),
         style: "destructive",
         onPress: async () => {
+          // storage object first, then the device copy (best effort), then the row
+          await sb.storage.from("documents").remove([d.storage_path]);
+          try {
+            removeLocal(user.id, d.id);
+          } catch {
+            /* a missing/locked device copy must not block deleting the row */
+          }
           const del = await sb.from("documents").delete().eq("id", d.id);
           if (del.error) return toast(del.error.message, "error");
-          await sb.storage.from("documents").remove([d.storage_path]);
           toast(t("documents.deleted"), "success");
+          setStorageVersion((v) => v + 1);
           docs.reload();
         },
       },
@@ -74,6 +87,7 @@ export function DocumentsList() {
     <Screen>
       <ScreenHeader title={t("mobile.aiStudy.myDocs")} />
       <UsageMeter />
+      <DeviceStorage titles={Object.fromEntries((docs.data ?? []).map((d) => [d.id, d.title]))} version={storageVersion} onChanged={() => setStorageVersion((v) => v + 1)} />
       {docs.loading && !docs.data ? (
         <View style={{ gap: 12 }}>
           <Skeleton height={110} />
@@ -103,7 +117,7 @@ export function DocumentsList() {
                 longPressLabel={t("common.delete")}
               />
               {retryErr[d.id] ? <Notice text={retryErr[d.id]!} /> : null}
-              {d.status === "uploaded" || d.status === "failed" ? <Button small title={t("documents.retryProcess")} loading={busyId === d.id} onPress={() => void retry(d)} /> : null}
+              {d.status === "failed" ? <Button small title={t("documents.retryProcess")} loading={busyId === d.id} onPress={() => void retry(d)} /> : null}
               </Fragment>
             );
           })}

@@ -3,7 +3,7 @@ import { useI18n } from "@unimate/i18n/react";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { Icon } from "../../components/Icon";
+import { Icon, ModuleIcon } from "../../components/Icon";
 import { SlidingSegmented } from "../../components/SlidingSegmented";
 import { AppText, Badge, Button, Card, EmptyState, ErrorState, HeroTitle, Input, Notice, PressableScale, RoundAction, Screen, ScreenHeader, Segmented, Skeleton, useOnline, useToast } from "../../components/ui";
 import { parseLocalDateTime } from "../../lib/datetime";
@@ -332,6 +332,16 @@ export function PlannerScreen({ pushed = false }: { pushed?: boolean } = {}) {
         <Button small variant="secondary" title={t("nav.focus")} onPress={() => router.push("/focus")} />
         <Button small variant="secondary" title={t("nav.gpa")} onPress={() => router.push("/gpa")} />
       </View>
+      {/* Finance lives inside Planner (founder decision 2026-12-02). */}
+      <PressableScale onPress={() => router.push("/budget")} accessibilityRole="button" accessibilityLabel={t("budget.title")}>
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+          <ModuleIcon icon="wallet" size={44} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="label">{t("budget.title")}</AppText>
+            <AppText variant="caption" muted>{t("mobile.home.moduleBlurb.budget")}</AppText>
+          </View>
+        </Card>
+      </PressableScale>
       {schedule.source === "cache" && schedule.savedAt ? <Notice tone="warning" text={`${t("planner.cachedNotice", { date: date(schedule.savedAt) })} ${t("planner.offlineReadOnly")}`} /> : null}
       <SlidingSegmented
         label={t("planner.tabs.label")}

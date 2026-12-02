@@ -1,24 +1,14 @@
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, dayKey, monthKey, parseAzn, summarize, type BudgetEntry } from "@unimate/core";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, dayKey, monthKey, newUuid, parseAzn, summarize, type BudgetEntry } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, View } from "react-native";
-import { z } from "zod";
-import { AppText, Button, Card, EmptyState, ExpandCard, Input, Reveal, Segmented, SkeletonCard } from "../../components/ui";
-import { newId, useLocalValue } from "../../lib/local-store";
+import { AppText, Button, Card, EmptyState, ExpandCard, Input, Notice, Reveal, Segmented, SkeletonCard } from "../../components/ui";
+import { LoadError } from "../../components/LoadError";
 import { haptic, useReducedMotion } from "../../lib/motion";
-import { useUser } from "../../state/session";
+import { useBudgetStore } from "./api";
 import { useTheme } from "../../theme/ThemeProvider";
 import { radii, spacing } from "../../theme/tokens";
-
-const base = { id: z.string(), amount: z.number().int().positive().max(1_000_000_000), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(80).optional() };
-const entrySchema = z.discriminatedUnion("kind", [
-  z.object({ ...base, kind: z.literal("expense"), category: z.enum(EXPENSE_CATEGORIES) }),
-  z.object({ ...base, kind: z.literal("income"), category: z.enum(INCOME_CATEGORIES) }),
-]);
-const storeSchema = z.object({ entries: z.array(entrySchema).max(5000), monthlyLimit: z.number().int().positive().nullable() });
-type Store = z.infer<typeof storeSchema>;
-const EMPTY: Store = { entries: [], monthlyLimit: null };
 
 function ShareBar({ share, color }: { share: number; color: string }) {
   const { theme } = useTheme();
@@ -38,8 +28,7 @@ function ShareBar({ share, color }: { share: number; color: string }) {
 export function BudgetScreen() {
   const { t, currency, date } = useI18n();
   const { theme } = useTheme();
-  const { user } = useUser();
-  const store = useLocalValue(`um.budget.${user.id}`, storeSchema, EMPTY);
+  const store = useBudgetStore();
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [category, setCategory] = useState<string>("food");
   const [amount, setAmount] = useState("");
@@ -66,7 +55,7 @@ export function BudgetScreen() {
       haptic.error();
       return setError(t("budget.amountInvalid"));
     }
-    const entry = { id: newId(), kind, amount: q, category, date: dayKey(new Date()), ...(note.trim() ? { note: note.trim().slice(0, 80) } : {}) } as BudgetEntry;
+    const entry = { id: newUuid(), kind, amount: q, category, date: dayKey(new Date()), ...(note.trim() ? { note: note.trim().slice(0, 80) } : {}) } as BudgetEntry;
     if (!store.update((s) => ({ ...s, entries: [...s.entries, entry].slice(-5000) }))) {
       haptic.error();
       return setError(t("common.genericError"));
@@ -78,9 +67,11 @@ export function BudgetScreen() {
   }
 
   if (!store.ready) return <SkeletonCard lines={3} />;
+  if (store.error === "load") return <LoadError onRetry={store.reload} />;
 
   return (
     <View style={{ gap: spacing.lg }}>
+      {store.error === "save" ? <Notice text={t("common.syncSaveError")} /> : null}
       <Reveal>
         <LinearGradient colors={[...theme.gradient]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radii.xl, padding: spacing.lg, gap: spacing.sm }}>
           <AppText variant="caption" style={{ color: "#EEF0FF", fontWeight: "600" }}>

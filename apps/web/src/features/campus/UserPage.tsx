@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@unimate/i18n/react";
-import { Button, Card, EmptyState, ErrorState, Skeleton, useOnlineStatus } from "@unimate/ui";
+import { Avatar, Button, Card, EmptyState, ErrorState, Skeleton, useOnlineStatus } from "@unimate/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -119,11 +119,19 @@ export function UserPage({ id }: { id: string }) {
       {back}
       <Card>
         <div className="stack">
-          <h1 style={{ margin: 0 }}>{name}</h1>
+          <div className="row">
+            <Avatar name={name} src={p.avatar_url ?? null} size={56} />
+            <h1 style={{ margin: 0 }}>{name}</h1>
+          </div>
           {p.username ? <p className="um-muted">@{p.username}</p> : null}
           {p.university_name ? (
             <p className="um-muted">
               {t("campus.profile.university")}: {p.university_name}
+            </p>
+          ) : null}
+          {p.major_name ? (
+            <p className="um-muted">
+              {t("campus.profile.major")}: {p.major_name}
             </p>
           ) : null}
           {visible ? (

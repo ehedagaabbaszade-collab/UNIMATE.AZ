@@ -1,6 +1,6 @@
 "use client";
 
-import { PRICE_AZN, parseMyProgress } from "@unimate/core";
+import { parseMyProgress } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
 import { Avatar, Button, Card, Input, useToast } from "@unimate/ui";
 import Link from "next/link";
@@ -50,7 +50,6 @@ export function ProfilePage() {
   }, [user.id]);
 
   const shownPlan = info.data ? info.data.plan : null;
-  const price = shownPlan && shownPlan !== "GROUP" ? PRICE_AZN[shownPlan] : 0;
   const shownName = user.displayName ?? "";
 
   async function saveName() {
@@ -129,25 +128,25 @@ export function ProfilePage() {
           {nameError ? <p className="err-box" role="alert">{nameError}</p> : null}
           <span className="um-hint">{user.email}</span>
           <small className="um-hint">{info.data?.university ?? t("mobile.profile.noInstitution")}</small>
-          {info.data?.uniStatus === "pending" || info.data?.uniStatus === "approved" || info.data?.uniStatus === "rejected" ? (
-            <small className="um-hint">{t(info.data.uniStatus === "pending" ? "mobile.profile.uniPending" : info.data.uniStatus === "approved" ? "mobile.profile.uniApproved" : "mobile.profile.uniRejected")}</small>
+          {info.data?.uniStatus === "rejected" ? (
+            <small className="um-hint">{t("mobile.profile.uniRejected")}</small>
           ) : null}
         </div>
       </Card>
 
       {shownPlan ? (
-        <Link className="list-item" href="/plans">
+        <div className="list-item">
           <div className="list-item__main">
             <span className="list-item__title">{t(`mobile.profile.plans.name.${shownPlan}`)}</span>
-            <span className="list-item__meta">{price ? `${t("mobile.profile.plans.price", { amount: price })}${t("mobile.profile.plans.perMonth")}` : t("usage.plan.FREE")}</span>
+            <span className="list-item__meta">{t(`usage.plan.${shownPlan}`)}</span>
           </div>
-          {shownPlan !== "PRO" ? <span>{t("mobile.profile.plans.cta")} ›</span> : null}
-        </Link>
+        </div>
       ) : null}
 
       <div className="stack">
         <Link className="list-item" href="/documents">{t("nav.documents")}</Link>
         <Link className="list-item" href="/planner">{t("nav.planner")}</Link>
+        <Link className="list-item" href="/budget">{t("mobile.profile.financeRow")}</Link>
         <Link className="list-item" href="/gamification">{t("gamification.achievementsTitle")}</Link>
       </div>
       <div className="stack">

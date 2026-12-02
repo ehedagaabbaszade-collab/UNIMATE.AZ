@@ -2,7 +2,7 @@
 
 import { Icon, OfflineBanner, Avatar, useOnlineStatus } from "@unimate/ui";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@unimate/i18n/react";
 import { body, head } from "@/app/fonts";
@@ -11,13 +11,12 @@ import { AppLogo } from "./brand";
 import { NotificationBell, useUnreadCount } from "@/features/gamification/NotificationBell";
 import { LocaleSwitcher } from "./prefs";
 import { CommandPalette, usePaletteShortcut } from "./CommandPalette";
-import { homeFor, setModeCookie, type AppMode } from "@/lib/mode";
+import { homeFor, type AppMode } from "@/lib/mode";
 import { NAV_GROUPS, SETTINGS_ITEM, TAB_ITEMS, TEACHER_NAV_GROUPS, TEACHER_TAB_ITEMS, isActive } from "./nav";
 
 export function AppShell({ displayName, mode, children }: { displayName: string | null; mode: AppMode; children: ReactNode }) {
   const { t } = useI18n();
   const pathname = usePathname();
-  const router = useRouter();
   const online = useOnlineStatus();
   const unread = useUnreadCount();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -27,13 +26,6 @@ export function AppShell({ displayName, mode, children }: { displayName: string 
 
   const groups = mode === "teacher" ? TEACHER_NAV_GROUPS : NAV_GROUPS;
   const tabs = mode === "teacher" ? TEACHER_TAB_ITEMS : TAB_ITEMS;
-  const other: AppMode = mode === "teacher" ? "student" : "teacher";
-
-  function switchMode() {
-    setModeCookie(other);
-    router.push(homeFor(other));
-    router.refresh();
-  }
 
   const signOut = useSignOut(mode);
 
@@ -107,10 +99,6 @@ export function AppShell({ displayName, mode, children }: { displayName: string 
             <Icon name="home" size={20} />
             <span>{t("nav.publicSite")}</span>
           </Link>
-          <button type="button" className="navlink navlink--button" onClick={switchMode} data-tip={t(`landing.switchTo.${other}`)}>
-            <Icon name="group" size={20} />
-            <span>{t(`landing.switchTo.${other}`)}</span>
-          </button>
           <button type="button" className="navlink navlink--button" onClick={signOut} data-tip={t("nav.signOut")}>
             <Icon name="sign-out" size={20} />
             <span>{t("nav.signOut")}</span>

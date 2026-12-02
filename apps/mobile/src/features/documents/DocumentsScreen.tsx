@@ -11,6 +11,7 @@ import { GlassSurface } from "../../components/Glass";
 import { Icon } from "../../components/Icon";
 import { AppText, HeroTitle, ListGroup, ListRow, Notice, Pill, PressableScale, Reveal, Screen, Skeleton, useToast } from "../../components/ui";
 import type { DocumentRow } from "../../lib/db";
+import { citeUnit } from "../../lib/citations";
 import { DOC_COLUMNS, POLL_MS, anyInFlight } from "../../lib/documents";
 import { edgeErrorMessageKey, type EdgeError, type StructuredCitation } from "../../lib/edge";
 import { askDocument, generateSummary } from "../../lib/edge-client";
@@ -19,6 +20,7 @@ import { unwrap, useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { CONTENT_MAX, radii, spacing } from "../../theme/tokens";
+import { useAiNotice } from "./AiNotice";
 import { pickDocument, pickImage, uploadDocument, type PickedFile } from "./upload-flow";
 
 const COMPOSER_H = 52;
@@ -75,8 +77,10 @@ export function DocumentsScreen() {
     setEdgeError(null);
   }
 
+  const aiNotice = useAiNotice(user.id);
   async function start(pick: () => Promise<PickedFile | null>) {
     setUploadError(null);
+    if (!(await aiNotice.ask())) return;
     const file = await pick().catch(() => null);
     if (!file) return;
     setUploading(true);
@@ -131,7 +135,7 @@ export function DocumentsScreen() {
   const pageLabels = (cs: StructuredCitation[]) =>
     cs
       .filter((c) => c.page_start != null)
-      .map((c) => (c.page_end != null && c.page_end !== c.page_start ? t("chat.pageRange", { a: c.page_start!, b: c.page_end }) : t("chat.pageSingle", { n: c.page_start! })))
+      .map((c) => (c.page_end != null && c.page_end !== c.page_start ? t(`chat.${citeUnit(doc?.mime_type)}Range`, { a: c.page_start!, b: c.page_end }) : t(`chat.${citeUnit(doc?.mime_type)}Single`, { n: c.page_start! })))
       .filter((l, i, a) => a.indexOf(l) === i)
       .join(", ");
 
@@ -218,6 +222,7 @@ export function DocumentsScreen() {
   const glassBtn = { width: COMPOSER_H, height: COMPOSER_H, alignItems: "center", justifyContent: "center" } as const;
   return (
     <Screen ambient scroll={false} padded={false}>
+      {aiNotice.dialog}
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
         <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" scrollIndicatorInsets={{ bottom: listPad }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: listPad, width: "100%", maxWidth: CONTENT_MAX + spacing.lg * 2, alignSelf: "center" }} onContentSizeChange={() => messages.length > 0 && scroller.current?.scrollToEnd({ animated: true })}>

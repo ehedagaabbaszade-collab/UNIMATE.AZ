@@ -63,6 +63,7 @@ const toDoc = (r: Row): DocumentRow => ({
   status: r.status,
   pageCount: r.page_count,
   error: r.error,
+  localOriginal: r.local_original === true,
 });
 const toChunk = (r: Row): ChunkRow => ({
   id: r.id,
@@ -220,6 +221,25 @@ export class SqlRepository implements Repository {
         [id, status, extra.pageCount ?? null, extra.error ?? null, extra.unlessStatus ?? null],
       ),
     );
+  }
+
+  async markCloudCopyRemoved(id: string, removed = true) {
+    await this.exec.service((q) =>
+      q.query(`update public.documents set cloud_deleted_at = ${removed ? "now()" : "null"} where id = $1`, [id]),
+    );
+  }
+
+  async listStagingToSweep(now: Date, limit = 100): Promise<DocumentRow[]> {
+    const { rows } = await this.exec.service((q) =>
+      q.query<Row>(
+        `select * from public.documents
+          where local_original and cloud_deleted_at is null and (status in ('ready', 'failed') or created_at < $1::timestamptz - interval '24 hours')
+            and not exists (select 1 from public.processing_jobs j where j.document_id = documents.id and j.state in ('queued', 'running'))
+          order by created_at limit $2`,
+        [iso(now), limit],
+      ),
+    );
+    return rows.map(toDoc);
   }
 
   private async writeContent(q: Queryable, documentId: string, pages: PageRow[], chunks: NewChunk[]): Promise<void> {
@@ -390,6 +410,16 @@ export class SqlRepository implements Repository {
       ),
     );
     return rows[0]!.id;
+  }
+
+  async recentMessages(conversationId: string, limit: number) {
+    const { rows } = await this.exec.service((q) =>
+      q.query<Row>(
+        "select role, content from public.messages where conversation_id = $1 and role in ('user','assistant') order by created_at desc, id desc limit $2",
+        [conversationId, limit],
+      ),
+    );
+    return rows.reverse().map((r) => ({ role: r.role as "user" | "assistant", content: r.content as string }));
   }
 
   async recordAiUsage(u: AiUsageInput): Promise<void> {

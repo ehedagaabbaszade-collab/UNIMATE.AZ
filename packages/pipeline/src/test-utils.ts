@@ -27,14 +27,14 @@ let docSeq = 0;
 export async function insertDoc(
   db: PGlite,
   userId: string,
-  o: { filename?: string; mime?: string; status?: string } = {},
+  o: { filename?: string; mime?: string; status?: string; localOriginal?: boolean } = {},
 ): Promise<string> {
   const n = ++docSeq;
   const filename = o.filename ?? "notes.pdf";
   const { rows } = await db.query<{ id: string }>(
-    `insert into public.documents (user_id, title, original_filename, storage_path, mime_type, idempotency_key, status)
-     values ($1, 'Test doc', $2, $3, $4, $5, $6::public.doc_status) returning id`,
-    [userId, filename, `${userId}/doc-${n}-${filename}`, o.mime ?? "application/pdf", `idem-key-${n}-${Math.random()}`, o.status ?? "uploaded"],
+    `insert into public.documents (user_id, title, original_filename, storage_path, mime_type, idempotency_key, status, local_original)
+     values ($1, 'Test doc', $2, $3, $4, $5, $6::public.doc_status, $7) returning id`,
+    [userId, filename, `${userId}/doc-${n}-${filename}`, o.mime ?? "application/pdf", `idem-key-${n}-${Math.random()}`, o.status ?? "uploaded", o.localOriginal ?? false],
   );
   return rows[0]!.id;
 }

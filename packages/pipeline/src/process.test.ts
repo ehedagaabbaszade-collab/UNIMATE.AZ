@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { PipelineError } from "./errors";
 import { MIME, MemoryStorage, baseDeps, buildDocx, buildPdf, buildPptx, putDoc } from "./fixtures";
-import { documentJobRunner, processDocument, submitDocument } from "./process";
+import { documentJobRunner, processDocument, submitDocument, sweepStaging } from "./process";
 import { QuotaExceededError } from "./quota";
 import type { OcrEngine } from "./ocr";
 import { createEnv, ids, type TestEnv } from "./test-utils";
@@ -219,6 +219,96 @@ describe("job integration", () => {
     expect(badRow.error).toMatch(/^corrupt_pdf:/);
     expect(badRow.error).not.toMatch(/\n|at /);
     expect((await env.repo.getUsage(ids.bob, now)).docsThisMonth).toBe(before + 1);
+  });
+
+  it("staging object is deleted and the row marked on success AND on permanent failure; kept while a retry is pending", async () => {
+    await env.db.exec("delete from public.processing_jobs");
+    const now = new Date("2026-02-13T00:00:00Z");
+    const st = new MemoryStorage();
+    const cloud = async (id: string) => (await env.db.query<any>("select cloud_deleted_at from public.documents where id = $1", [id])).rows[0].cloud_deleted_at;
+    const good = await putDoc(env, st, ids.bob, "ok2.docx", MIME.docx, await buildDocx([AZ]), true);
+    const bad = await putDoc(env, st, ids.bob, "bad2.pdf", MIME.pdf, new TextEncoder().encode("%PDF-1.7\nnope"), true);
+    const goodPath = (await env.repo.getDocument(good))!.storagePath;
+    const badPath = (await env.repo.getDocument(bad))!.storagePath;
+    for (const d of [good, bad]) await submitDocument({ repo: env.repo, now: () => now }, { documentId: d, userId: ids.bob });
+    const runner = documentJobRunner(baseDeps(env, st, { now: () => now }), "w-stage");
+    await runner.runOnce(now);
+    await runner.runOnce(now);
+    expect(st.removed.sort()).toEqual([goodPath, badPath].sort());
+    expect(st.files.size).toBe(0);
+    expect(await cloud(good)).not.toBeNull();
+    expect(await cloud(bad)).not.toBeNull();
+
+    // legacy / import-resource rows (local_original = false) keep their only cloud copy
+    const legacy = await putDoc(env, st, ids.bob, "legacy.docx", MIME.docx, await buildDocx([AZ]));
+    const legacyPath = (await env.repo.getDocument(legacy))!.storagePath;
+    await submitDocument({ repo: env.repo, now: () => now }, { documentId: legacy, userId: ids.bob });
+    await runner.runOnce(now);
+    expect(st.files.has(legacyPath)).toBe(true);
+    expect(await cloud(legacy)).toBeNull();
+
+    // a retryable failure keeps the staging copy for the next attempt
+    const flaky = new (await import("./test-utils")).Dim1536FakeProvider();
+    flaky.embed = async () => {
+      throw new PipelineError("provider_http", "provider responded 503", true);
+    };
+    const keep = await putDoc(env, st, ids.alice, "keep.docx", MIME.docx, await buildDocx([AZ]), true);
+    await submitDocument({ repo: env.repo, now: () => now }, { documentId: keep, userId: ids.alice });
+    const r = await documentJobRunner(baseDeps(env, st, { provider: flaky, now: () => now }), "w-keep").runOnce(now);
+    expect(r.status).not.toBe("succeeded");
+    expect(st.files.size).toBe(2); // keep + the legacy one
+    expect(await cloud(keep)).toBeNull();
+  });
+
+  it("retry after a terminal failure enqueues a fresh job (new key), re-consumes quota once and reopens the document", async () => {
+    await env.db.exec("delete from public.processing_jobs");
+    const now = new Date("2026-02-14T00:00:00Z");
+    const st = new MemoryStorage();
+    const bytes = await buildDocx([AZ]);
+    const id = await putDoc(env, st, ids.bob, "again.docx", MIME.docx, new TextEncoder().encode("not a zip"), true);
+    const path = (await env.repo.getDocument(id))!.storagePath;
+    const before = (await env.repo.getUsage(ids.bob, now)).docsThisMonth;
+    const first = await submitDocument({ repo: env.repo, now: () => now }, { documentId: id, userId: ids.bob });
+    const runner = documentJobRunner(baseDeps(env, st, { now: () => now }), "w-retry");
+    expect((await runner.runOnce(now)).status).toBe("failed");
+    expect((await docRow(id)).status).toBe("failed");
+    expect((await env.repo.getUsage(ids.bob, now)).docsThisMonth).toBe(before);
+    st.files.set(path, bytes); // the client re-uploads from its device copy
+    const again = await submitDocument({ repo: env.repo, now: () => now }, { documentId: id, userId: ids.bob });
+    expect(again.created).toBe(true);
+    expect(again.job.id).not.toBe(first.job.id);
+    expect((await docRow(id)).status).toBe("uploaded");
+    const dup = await submitDocument({ repo: env.repo, now: () => now }, { documentId: id, userId: ids.bob });
+    expect(dup.job.id).toBe(again.job.id); // still idempotent while the retry is live
+    expect((await env.repo.getUsage(ids.bob, now)).docsThisMonth).toBe(before + 1);
+    expect((await runner.runOnce(now)).status).toBe("succeeded");
+    expect((await docRow(id)).status).toBe("ready");
+  });
+
+  it("sweepStaging removes staging of terminal or >24h-old documents, never a fresh in-flight upload", async () => {
+    const st = new MemoryStorage();
+    const mk = async (name: string, local = true) => putDoc(env, st, ids.alice, name, MIME.docx, await buildDocx([AZ]), local);
+    const done = await mk("sw-done.docx");
+    const old = await mk("sw-old.docx");
+    const fresh = await mk("sw-fresh.docx");
+    const legacy = await mk("sw-legacy.docx", false); // pre-existing row: the cloud object is the only copy
+    const busy = await mk("sw-busy.docx");
+    await env.repo.enqueueJob({ documentId: busy, userId: ids.alice, kind: "extract_text", idempotencyKey: `sweep-busy-${busy}` });
+    await env.db.query("update public.documents set status = 'failed' where id = any($1::uuid[])", [[legacy, busy]]);
+    await env.db.query("update public.documents set created_at = now() - interval '48 hours' where id = $1", [legacy]);
+    await env.repo.setDocumentStatus(done, "ready");
+    await env.db.query("update public.documents set status = 'uploaded', created_at = now() - interval '25 hours' where id = $1", [old]);
+    await env.db.query("update public.documents set status = 'uploaded', cloud_deleted_at = null where id = $1", [fresh]);
+    const [pDone, pOld, pFresh, pLegacy, pBusy] = await Promise.all([done, old, fresh, legacy, busy].map(async (x) => (await env.repo.getDocument(x))!.storagePath));
+    await sweepStaging({ repo: env.repo, storage: st });
+    expect(st.removed).toContain(pDone);
+    expect(st.removed).toContain(pOld);
+    expect(st.removed).not.toContain(pFresh);
+    expect(st.removed).not.toContain(pLegacy);
+    expect(st.removed).not.toContain(pBusy);
+    expect(st.files.has(pLegacy!)).toBe(true);
+    await sweepStaging({ repo: env.repo, storage: st });
+    expect(st.removed.filter((p) => p === pDone)).toHaveLength(1); // marked, so not swept twice
   });
 
   it("transient provider failure is retried with backoff and then succeeds", async () => {

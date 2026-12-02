@@ -21,6 +21,28 @@ export interface AskDeps {
   guard?: GuardedProvider;
   now?: () => Date;
   topK?: number;
+  /** Chunks below this cosine similarity are dropped, so irrelevant text is never cited. */
+  minSimilarity?: number;
+  /** Prior-turn budget (chars, oldest trimmed first) and max messages. */
+  historyChars?: number;
+  historyMessages?: number;
+}
+export const DEFAULT_MIN_SIMILARITY = 0.2;
+export const DEFAULT_HISTORY_CHARS = 6000;
+export const DEFAULT_HISTORY_MESSAGES = 10;
+
+/** Newest-first fill of the budget; returns oldest-first text. A single over-budget message is cut to its tail. */
+export function formatHistory(msgs: { role: string; content: string }[], maxChars: number): string {
+  const lines: string[] = [];
+  let used = 0;
+  for (const m of [...msgs].reverse()) {
+    const line = `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`;
+    const room = maxChars - used;
+    if (room <= 0) break;
+    lines.unshift(line.length > room ? line.slice(-room) : line);
+    used += line.length + 1;
+  }
+  return lines.join("\n");
 }
 export interface Citation {
   chunk_id: string;
@@ -159,18 +181,22 @@ export async function askDocument(
       "query",
     );
     spent = true; // the embedding call is paid: nothing after this point refunds (including zero retrieval)
-    const retrieved = await repo.matchChunks(input.userId, qVec!, input.documentId, deps.topK ?? 6);
+    const minSim = deps.minSimilarity ?? DEFAULT_MIN_SIMILARITY;
+    const retrieved = (await repo.matchChunks(input.userId, qVec!, input.documentId, deps.topK ?? 6)).filter((c) => c.similarity >= minSim);
 
     if (retrieved.length === 0) return await noContext();
 
+    const history = conversationId ? await repo.recentMessages(conversationId, deps.historyMessages ?? DEFAULT_HISTORY_MESSAGES) : [];
     conversationId ??= await repo.createConversation(input.userId, input.documentId, question.slice(0, 80), langOpts);
     await repo.insertMessage({ conversationId, role: "user", content: question });
 
+    const histText = formatHistory(history, deps.historyChars ?? DEFAULT_HISTORY_CHARS);
+    const fencedHist = histText ? wrapUntrusted(histText) : undefined;
     const fenced = wrapUntrusted(formatContext(retrieved));
     const system = `${SYSTEM_RULES}${input.outputLanguage ? ` Write the answer in ${LANGUAGE_NAMES[input.outputLanguage]}.` : ""}
-${fenced.notice}`;
+${fenced.notice}${fencedHist ? `\n${fencedHist.notice}` : ""}`;
     const prompt = `${fenced.fenced}
-
+${fencedHist ? `\nPrevious conversation (context only; the excerpts above remain the only source of facts):\n${fencedHist.fenced}\n` : ""}
 Question: ${question}`;
     let gen: { text: string; model: string; usage: { inputTokens: number; outputTokens: number } };
     if (guard) {

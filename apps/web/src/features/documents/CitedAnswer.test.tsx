@@ -10,14 +10,21 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const FAKE = "99999999-9999-4999-8999-999999999999";
 
-const renderIt = (answer: string, citations: Array<{ chunk_id: string; page_start: number | null; page_end: number | null }>, onSelect = vi.fn()) =>
+const renderIt = (answer: string, citations: Array<{ chunk_id: string; page_start: number | null; page_end: number | null }>, onSelect = vi.fn(), unit: "page" | "section" | "slide" = "page") =>
   render(
     <I18nProvider locale="en" messages={catalogs.en}>
-      <CitedAnswer answer={answer} citations={citations} onSelect={onSelect} />
+      <CitedAnswer answer={answer} citations={citations} onSelect={onSelect} unit={unit} />
     </I18nProvider>,
   );
 
 describe("CitedAnswer", () => {
+  it("labels DOCX citations as section and PPTX as slide", () => {
+    renderIt(`X [${A}].`, [{ chunk_id: A, page_start: 3, page_end: 3 }], vi.fn(), "section");
+    expect(screen.getByRole("button", { name: /§ 3$/ })).toBeInTheDocument();
+    renderIt(`X [${A}].`, [{ chunk_id: A, page_start: 5, page_end: 5 }], vi.fn(), "slide");
+    expect(screen.getByRole("button", { name: /slide 5$/ })).toBeInTheDocument();
+  });
+
   it("renders chips with page numbers from structured citations and reports clicks", () => {
     const onSelect = vi.fn();
     renderIt(`Cells divide [${A}].`, [{ chunk_id: A, page_start: 4, page_end: 4 }, { chunk_id: B, page_start: 7, page_end: 9 }], onSelect);

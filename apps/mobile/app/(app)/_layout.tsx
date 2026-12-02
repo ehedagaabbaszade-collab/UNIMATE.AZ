@@ -10,10 +10,6 @@ import { useTheme } from "../../src/theme/ThemeProvider";
 
 export const unstable_settings = { anchor: "(tabs)" };
 
-/** Student tab routes (app/(app)/(tabs)): teacher mode never lands on them. */
-const TAB_PATHS = new Set(["/", "/study", "/campus", "/career", "/more"]);
-const isTabPath = (p: string) => TAB_PATHS.has(p) || p.startsWith("/pin-");
-
 /** Signed-in area. A new account without an institution is sent to onboarding once (it can be skipped). */
 export default function AppLayout() {
   const { state } = useSession();
@@ -21,7 +17,8 @@ export default function AppLayout() {
   const pathname = usePathname();
   const uid = state.status === "signed-in" ? state.user.id : null;
   const [skipped, setSkipped] = useState<boolean | null>(null);
-  const { mode } = useAppMode(uid);
+  const { mode: stored } = useAppMode(uid);
+  const mode = stored === "teacher" ? "student" : stored; // teacher portal hidden (founder decision 2026-12-02); routes and code kept
   useReminderSync(state.status === "signed-in" && mode === "student");
 
   useEffect(() => {
@@ -32,8 +29,7 @@ export default function AppLayout() {
   if (state.status !== "signed-in") return null; // sign-out transition: the root guard is about to swap the navigator
   if (mode === undefined || skipped === null) return null; // loading: never flash student tabs before the mode is known
   if (mode === null && pathname !== "/welcome") return <Redirect href="/welcome" />;
-  if (mode === "teacher" && isTabPath(pathname)) return <Redirect href="/teacher" />;
-  if (mode === "student" && pathname.startsWith("/teacher")) return <Redirect href="/" />;
+  if (pathname.startsWith("/teacher") || /^\/class(es)?(\/|$)/.test(pathname)) return <Redirect href="/" />; // Classes + teacher portal hidden
   const needsOnboarding = !!state.profile && !state.profile.university_id && skipped === false;
   if (mode === "student" && needsOnboarding && pathname !== "/onboarding") return <Redirect href="/onboarding" />;
 

@@ -2,7 +2,7 @@
 
 import { CAMPUS_LIMITS, COMMUNITY_KINDS, campusTextProblem, isInviteCode, normalizeInviteCode, type CampusLanguage, type CommunityKind, type CommunityListItem, type PostKind } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
-import { Button, Card, EmptyState, ErrorState, Icon, Input, Select, Skeleton, Textarea, useOnlineStatus, useToast } from "@unimate/ui";
+import { Avatar, Button, Card, EmptyState, ErrorState, Icon, Input, Select, Skeleton, Textarea, useOnlineStatus, useToast } from "@unimate/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -28,12 +28,12 @@ function UniversityOffer({ mine, onJoined }: { mine: CommunityListItem[] | undef
     const uni = (data as { university_id: string | null; university_status: string | null; universities: { name: string } | { name: string }[] | null } | null) ?? null;
     const rel = uni?.universities;
     const name = Array.isArray(rel) ? rel[0]?.name : rel?.name;
-    return uni?.university_id && name ? { id: uni.university_id, name: name.slice(0, 100), approved: uni.university_status === "approved" } : null;
+    return uni?.university_id && name ? { id: uni.university_id, name: name.slice(0, 100), rejected: uni.university_status === "rejected" } : null;
   }, [user.id]);
   const [busy, setBusy] = useState(false);
   const u = info.data;
   if (!u || !mine || mine.some((c) => c.kind === "university" && c.university_id === u.id)) return null;
-  if (!u.approved)
+  if (u.rejected)
     return (
       <Card>
         <div className="stack">
@@ -521,12 +521,12 @@ function SearchResults({ q }: { q: string }) {
   if (res.loading && !res.data) return <Skeleton height={90} />;
   if (res.error && !res.data) return <ErrorState title={t("campus.loadFailed")} action={<Button onClick={res.reload}>{t("common.retry")}</Button>} />;
   if (empty) return <EmptyState title={t("campus.search.empty")} />;
-  const row = (key: string, title: string, sub: string, href: string, icon: "group" | "post" | "profile") => (
+  const row = (key: string, title: string, sub: string, href: string, icon: "group" | "post" | "profile", avatar?: string | null) => (
     <li key={key}>
       <Link href={href} className="list-item">
         <span className="list-item__main">
           <span className="list-item__title">
-            <Icon name={icon} size={16} /> {title}
+            {icon === "profile" ? <Avatar name={title} src={avatar ?? null} size={24} /> : <Icon name={icon} size={16} />} {title}
           </span>
           {sub ? <span className="um-muted">{sub}</span> : null}
         </span>
@@ -540,7 +540,7 @@ function SearchResults({ q }: { q: string }) {
       {res.data!.posts.length ? <h2 style={{ margin: 0 }}>{t("campus.search.posts")}</h2> : null}
       <ul className="list">{res.data!.posts.map((p) => row(p.id, p.title, `${p.community_name} · ${p.snippet}`, `/campus/post/${p.id}`, "post"))}</ul>
       {res.data!.people.length ? <h2 style={{ margin: 0 }}>{t("campus.search.people")}</h2> : null}
-      <ul className="list">{res.data!.people.map((p) => row(p.id, p.display_name ?? p.username ?? "", p.university_name ?? "", `/campus/user/${p.id}`, "profile"))}</ul>
+      <ul className="list">{res.data!.people.map((p) => row(p.id, p.display_name ?? p.username ?? "", [p.university_name, p.major_name].filter(Boolean).join(" · "), `/campus/user/${p.id}`, "profile", p.avatar_url))}</ul>
     </div>
   );
 }

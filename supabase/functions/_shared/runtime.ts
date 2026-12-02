@@ -119,6 +119,11 @@ export function storageReader(): StorageReader {
       if (!res.ok) throw new PipelineError("storage_read", "Could not read stored object", true);
       return new Uint8Array(await res.arrayBuffer()).slice(0, n);
     },
+    async remove(path) {
+      assertStoragePath(path);
+      const { error } = await sb.storage.from(BUCKET).remove([path]);
+      if (error) throw new PipelineError("storage_remove", "Could not delete staging object", true);
+    },
     async read(path) {
       assertStoragePath(path);
       const { data, error } = await sb.storage.from(BUCKET).download(path);

@@ -2,7 +2,7 @@ import { ProviderNotConfiguredError } from "@unimate/core";
 import { FakeProvider } from "@unimate/core/src/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readyDocFromText } from "./fixtures";
-import { NOT_GROUNDED_LABEL, askDocument, type AskDeps } from "./rag";
+import { NOT_GROUNDED_LABEL, askDocument, formatHistory, type AskDeps } from "./rag";
 import { QuotaExceededError } from "./quota";
 import { NotConfiguredProvider } from "./providers/env";
 import { Dim1536FakeProvider, createEnv, generateCalls, ids, insertDoc, type TestEnv } from "./test-utils";
@@ -80,6 +80,30 @@ describe("askDocument", () => {
     const before = await usage(ids.alice);
     await expect(askDocument(deps(new NotConfiguredProvider("openai")), { userId: ids.alice, documentId: docA, question: "Salam?" })).rejects.toBeInstanceOf(ProviderNotConfiguredError);
     expect(await usage(ids.alice)).toBe(before);
+  });
+
+  it("prior conversation turns are in the prompt, trimmed oldest-first within the budget; citations stay on retrieved ids", async () => {
+    const d0 = (x: AskDeps): AskDeps => ({ ...x, now: () => new Date("2026-03-25T09:00:00Z") });
+    const p = new Dim1536FakeProvider(() => "Cavab.");
+    const r1 = await askDocument(d0(deps(p)), { userId: ids.alice, documentId: docA, question: "FIRST-QUESTION mitoxondri nədir?" });
+    const r2 = await askDocument(d0(deps(p)), { userId: ids.alice, documentId: docA, conversationId: r1.conversationId, question: "Bəs ribosom?" });
+    const c2 = generateCalls(p)[1]!;
+    expect(c2.prompt).toContain("User: FIRST-QUESTION");
+    expect(c2.prompt).toContain("Assistant: ");
+    const small: AskDeps = d0({ ...deps(p), historyChars: 20 });
+    await askDocument(small, { userId: ids.alice, documentId: docA, conversationId: r2.conversationId, question: "Bəs üçüncü?" });
+    const c3 = generateCalls(p)[2]!;
+    expect(c3.prompt).not.toContain("FIRST-QUESTION");
+    expect(formatHistory([{ role: "user", content: "old" }, { role: "assistant", content: "new" }], 15)).toBe("Assistant: new");
+    expect(r2.citations.every((c) => idsInPrompt(c2.prompt).includes(c.chunk_id))).toBe(true);
+  });
+
+  it("chunks below the similarity threshold are not retrieved or cited", async () => {
+    const p = new Dim1536FakeProvider(() => "Cavab.");
+    const r = await askDocument({ ...deps(p), now: () => new Date("2026-03-26T09:00:00Z"), minSimilarity: 1.01 }, { userId: ids.alice, documentId: docA, question: "Mitoxondri?" });
+    expect(r.grounded).toBe(false);
+    expect(r.answer).toContain(NOT_GROUNDED_LABEL);
+    expect(generateCalls(p)).toHaveLength(0);
   });
 
   it("other users' documents are invisible: not_found, and match_chunks as bob returns nothing for alice's doc", async () => {

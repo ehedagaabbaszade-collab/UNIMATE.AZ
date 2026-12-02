@@ -24,6 +24,7 @@ export { CV_FONT_FACES } from "./career/cv-fonts.manifest";
 export * from "./campus/campus";
 export * from "./student/semester";
 export * from "./student/budget";
+export * from "./student/finance";
 export * from "./planner/agenda";
 export * from "./study/writing";
 export * from "./study/exam";

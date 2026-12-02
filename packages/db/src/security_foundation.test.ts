@@ -42,13 +42,13 @@ afterAll(async () => {
 });
 
 describe("S1 university verification", () => {
-  it("user cannot write verification columns; choosing/changing university sets pending, clearing sets none", async () => {
+  it("user cannot write verification columns; choosing/changing university approves it at once, clearing sets none", async () => {
     expect(await status(A)).toBe("none");
     expect(await msg(run(A, "update public.profiles set university_status = 'approved' where id = $1", [A]))).toMatch(/staff review only/);
     expect(await msg(run(A, "update public.profiles set university_reviewed_by = $1 where id = $1", [A]))).toMatch(/staff review only/);
     await claim(A, UNI);
-    expect(await status(A)).toBe("pending");
-    expect(await msg(run(A, "update public.profiles set university_id = $1, university_status = 'approved' where id = $2", [UNI2, A]))).toMatch(/staff review only/);
+    expect(await status(A)).toBe("approved");
+    expect(await msg(run(A, "update public.profiles set university_id = $1, university_status = 'rejected' where id = $2", [UNI2, A]))).toMatch(/staff review only/);
     await claim(A, null);
     expect(await status(A)).toBe("none");
     await claim(A, UNI);
@@ -58,11 +58,11 @@ describe("S1 university verification", () => {
     expect(await msg(run(B, "select * from public.admin_review_university($1, $2, true, null)", [A, UNI]))).toMatch(/moderator privileges/);
     expect(await msg(run(B, "select * from public.admin_list_university_requests('pending', 25, 0)"))).toMatch(/moderator privileges/);
     expect(await msg(run(MOD, "select * from public.admin_review_university($1, $2, true, null)", [MOD, UNI]))).toMatch(/own university/);
-    const list = await rows(MOD, "select id, university_id from public.admin_list_university_requests('pending', 25, 0)");
+    const list = await rows(MOD, "select id, university_id from public.admin_list_university_requests('approved', 25, 0)");
     expect(list).toContainEqual({ id: A, university_id: UNI });
     // review race: the reviewer saw another university than the current one
     expect(await msg(run(MOD, "select * from public.admin_review_university($1, $2, true, null)", [A, UNI2]))).toMatch(/university changed/);
-    expect(await status(A)).toBe("pending");
+    expect(await status(A)).toBe("approved");
     const r = (await review(MOD, A, true, " ok "))[0]!;
     expect(r).toMatchObject({ id: A, university_status: "approved", university_reviewed_by: MOD, university_review_note: "ok" });
     const log = await raw("select actor_id, metadata from public.audit_logs where action = 'university.approve' and entity_id = $1", [A]);
@@ -79,7 +79,8 @@ describe("S1 university verification", () => {
     expect(await status(B)).toBe("rejected");
     // staff-side direct update of university_id also resets
     await raw("update public.profiles set university_id = $1 where id = $2", [UNI, C]);
-    expect(await status(C)).toBe("pending"); // C stays pending at UNI for the next test
+    expect(await status(C)).toBe("approved");
+    await raw("update public.profiles set university_status = 'pending' where id = $1", [C]); // legacy pending row (pre-20260101005900) for the next test
   });
 
   it("reviewer identity and note are not client-readable; status and reviewed_at are", async () => {
@@ -94,8 +95,8 @@ describe("S1 university verification", () => {
       [C, UNI2],
     ))[0]!.id;
     const seen = async (u: string) => (await rows(u, "select id from public.resources where id = $1", [res])).length;
-    await claim(B, UNI2); // B claims UNI2, pending
-    expect(await status(B)).toBe("pending");
+    await claim(B, UNI2); // B was rejected: claiming another university does not auto-approve
+    expect(await status(B)).toBe("rejected");
     expect(await seen(B)).toBe(0);
     expect(await seen(A)).toBe(0); // approved, other university
     await review(MOD, B, true);
@@ -121,7 +122,7 @@ describe("S1 university verification", () => {
     await review(MOD, E, true);
     await rows(E, "select public.ensure_university_community($1, true)", [UNI]);
     expect(await member(E)).toBe("active");
-    await claim(E, UNI2); // user switches university -> pending -> membership gone
+    await claim(E, UNI2); // user switches university -> membership of the old one gone
     expect(await member(E)).toBeUndefined();
     await claim(E, UNI);
     await review(MOD, E, true);
@@ -136,7 +137,8 @@ describe("S1 university verification", () => {
   });
 
   it("publishing to a university audience needs the approved university (shares and resources)", async () => {
-    await claim(F, UNI); // pending
+    await claim(F, UNI);
+    await raw("update public.profiles set university_status = 'pending' where id = $1", [F]); // legacy pending row
     const card = (await raw("insert into public.flashcards (user_id, front, back) values ($1, 'f', 'b') returning id", [F]))[0]!.id;
     expect(await msg(run(F, "select public.share_flashcards('deck', array[$1]::uuid[], 'university')", [card]))).toMatch(/approved university/);
     const pub = (await rows(F, "select public.share_flashcards('deck', array[$1]::uuid[], 'public') as id", [card]))[0]!.id;
@@ -153,11 +155,11 @@ describe("S1 university verification", () => {
 });
 
 describe("S2 private profiles", () => {
-  it("users see only their own row; staff see all; new profiles are not discoverable; unverified universities hidden", async () => {
+  it("users see only their own row; staff see all; new profiles are discoverable by default; unverified universities hidden", async () => {
     expect(await rows(A, "select id from public.profiles where id = $1", [B])).toEqual([]);
     expect(await rows(A, "select id from public.profiles where id = $1", [A])).toHaveLength(1);
     expect((await rows(MOD, "select id from public.profiles where id = any($1)", [[A, B]])).length).toBe(2);
-    expect((await raw("select campus_discoverable from public.profiles where id = $1", [A]))[0]!.campus_discoverable).toBe(false);
+    expect((await raw("select campus_discoverable from public.profiles where id = $1", [A]))[0]!.campus_discoverable).toBe(true);
     // public bits still reachable through the definer RPC; C is pending at UNI
     expect((await rows(A, "select public.campus_profile($1) as p", [B]))[0]!.p).not.toBeNull();
     expect((await rows(A, "select public.campus_profile($1) as p", [C]))[0]!.p.university_id).toBeNull();
@@ -241,5 +243,111 @@ describe("S10 consent proof", () => {
     const after = await raw("select user_id, subject_ref from public.user_consents where id = $1", [before[0]!.id]);
     expect(after).toEqual([{ user_id: null, subject_ref: ref }]);
     expect(await msg(raw("update public.user_consents set platform = 'ios' where id = $1", [before[0]!.id]))).toMatch(/append-only/);
+  });
+});
+
+describe("open university (20260101005900)", () => {
+  const G = U(7), H = U(8), I = U(9);
+  const anon = (sql: string) => asUser(db, null, (tx) => tx.query(sql));
+  it("rejected stays rejected even if the user clears and re-picks; staff can restore", async () => {
+    await raw("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'sf7@x.test', '{\"display_name\":\"G\"}'), ($2, 'sf8@x.test', '{\"display_name\":\"H\"}'), ($3, 'sf9@x.test', '{\"display_name\":\"I\"}')", [G, H, I]);
+    await claim(G, UNI);
+    expect(await status(G)).toBe("approved");
+    await review(MOD, G, false, "abuse");
+    expect(await status(G)).toBe("rejected");
+    await claim(G, null);
+    expect(await status(G)).toBe("rejected");
+    await claim(G, UNI2);
+    expect(await status(G)).toBe("rejected");
+    await review(MOD, G, true);
+    expect(await status(G)).toBe("approved");
+  });
+
+  it("add_custom_university: validates, trims, rejects control/zero-width, dedupes (also non-ASCII), rate-limits, authenticated only", async () => {
+    expect(await msg(run(H, "select public.add_custom_university('ab')"))).toMatch(/3-120/);
+    expect(await msg(run(H, "select public.add_custom_university($1)", ["x".repeat(121)]))).toMatch(/3-120/);
+    for (const bad of ["Bad\u200BName", "Bad\u202EName", "Bad\uFEFFName", "Bad\u2060Name", "Bad\u0007Name", "Bad\u0001Name"])
+      expect(await msg(run(H, "select public.add_custom_university($1)", [bad])), JSON.stringify(bad)).toMatch(/3-120/);
+    const id = (await rows(H, "select public.add_custom_university('  My   Own  University ') as id"))[0]!.id;
+    expect((await raw("select name, is_custom, source from public.universities where id = $1", [id]))[0]).toEqual({ name: "My Own University", is_custom: true, source: "user_supplied_unverified" });
+    expect((await raw("select created_by from public.custom_academic_entries where entity = 'university' and entity_id = $1", [id])).map((r) => r.created_by)).toEqual([H]);
+    // visibility: creator + admins only; anon and other users see official rows only
+    expect(await rows(H, "select id from public.universities where id = $1", [id])).toHaveLength(1);
+    expect(await rows(I, "select id from public.universities where id = $1", [id])).toHaveLength(0);
+    expect((await anon(`select id from public.universities where id = '${id}'`)).rows).toHaveLength(0);
+    expect((await anon("select id from public.universities where not is_custom limit 1")).rows).toHaveLength(1);
+    // the private ledger is not readable by API roles
+    expect(await msg(run(H, "select * from public.custom_academic_entries"))).toMatch(/permission denied/);
+    expect(await msg(anon("select * from public.custom_academic_entries"))).toMatch(/permission denied/);
+    // same name by another user returns the same row and adopts it (so they can see it)
+    expect((await rows(G, "select public.add_custom_university('my own UNIVERSITY') as id"))[0]!.id).toBe(id);
+    expect(await rows(G, "select id from public.universities where id = $1", [id])).toHaveLength(1);
+    // listed (non-custom) rows dedupe too, incl. az/tr letters the C-locale lower() would not fold
+    const seeded = (await raw("insert into public.universities (name) values ('Sığorta Azərbaycan İnstitutu') returning id"))[0]!.id;
+    expect((await rows(I, "select public.add_custom_university('SIĞORTA AZƏRBAYCAN INSTİTUTU') as id"))[0]!.id).toBe(seeded);
+    expect((await rows(I, "select public.add_custom_university('sığorta azərbaycan ınstitutu') as id"))[0]!.id).toBe(seeded);
+    expect(await rows(I, "select id from public.universities where is_custom and id = $1", [seeded])).toHaveLength(0);
+    await run(H, "select public.add_custom_university('Custom Two')");
+    await run(H, "select public.add_custom_university('Custom Three')");
+    expect(await msg(run(H, "select public.add_custom_university('Custom Four')"))).toMatch(/too many/);
+    expect(await msg(anon("select public.add_custom_university('Anon Uni')"))).toMatch(/permission denied|not authenticated/);
+    await claim(H, id);
+    expect(await status(H)).toBe("approved");
+  });
+
+  it("API roles cannot write the reference tables; non-admin cannot flip is_custom; admin verify clears it", async () => {
+    const id = (await raw("select entity_id from public.custom_academic_entries where entity = 'university' limit 1"))[0]!.entity_id;
+    const fac = (await raw("insert into public.faculties (university_id, name) values ($1, 'Seed Faculty') returning id", [UNI]))[0]!.id;
+    expect(await msg(run(H, "insert into public.universities (name) values ('Direct Insert Uni')"))).toMatch(/row-level security/);
+    expect(await msg(run(H, "insert into public.faculties (university_id, name) values ($1, 'Direct Fac')", [UNI]))).toMatch(/row-level security/);
+    expect(await msg(run(H, "insert into public.majors (faculty_id, name) values ($1, 'Direct Major')", [fac]))).toMatch(/row-level security/);
+    expect(await rows(H, "update public.universities set is_custom = false where id = $1 returning id", [id])).toHaveLength(0);
+    expect((await raw("select is_custom from public.universities where id = $1", [id]))[0]!.is_custom).toBe(true);
+    await raw("update public.profiles set role = 'admin' where id = $1", [I]);
+    expect(await rows(I, "select id from public.universities where id = $1", [id])).toHaveLength(1); // admins see custom rows
+    expect((await rows(I, "select public.admin_verify_university($1, 'verified by test') as v", [id]))[0]!.v).toBe(true);
+    expect((await raw("select is_custom from public.universities where id = $1", [id]))[0]!.is_custom).toBe(false);
+    expect(await rows(F, "select id from public.universities where id = $1", [id])).toHaveLength(1); // now official for everyone
+    await raw("update public.profiles set role = 'student' where id = $1", [I]);
+  });
+
+  it("add_custom_major: creates faculty+major once, reuses, validates, needs a visible university, 10/day limit, authenticated only", async () => {
+    const a = (await rows(G, "select public.add_custom_major($1, 'Faculty X', 'Spec Y') as id", [UNI]))[0]!.id;
+    expect((await rows(F, "select public.add_custom_major($1, 'FACULTY x', 'spec Y') as id", [UNI]))[0]!.id).toBe(a); // adopted
+    expect(await rows(F, "select id from public.majors where id = $1", [a])).toHaveLength(1);
+    expect(await rows(E, "select id from public.majors where id = $1", [a])).toHaveLength(0); // not theirs
+    expect((await raw("select count(*)::int as n from public.faculties where university_id = $1 and is_custom", [UNI]))[0]!.n).toBe(1);
+    expect(await msg(run(G, "select public.add_custom_major($1, 'F', 'Spec')", [UNI]))).toMatch(/2-120/);
+    expect(await msg(run(G, "select public.add_custom_major($1, 'Fac', $2)", [UNI, "Sp\u200Bec"]))).toMatch(/2-120/);
+    expect(await msg(run(G, "select public.add_custom_major('00000000-0000-4000-8000-00000000dead', 'Fac', 'Spec')"))).toMatch(/university not found/);
+    const mine = (await raw("select id from public.universities where is_custom and name = 'Custom Two'"))[0]!.id;
+    expect(await msg(run(G, "select public.add_custom_major($1, 'Fac', 'Spec')", [mine]))).toMatch(/university not found/); // someone else's custom university
+    expect((await rows(H, "select public.add_custom_major($1, 'Fac', 'Spec') as id", [mine]))[0]!.id).toBeTruthy(); // own custom university
+    expect(await msg(anon(`select public.add_custom_major('${UNI}', 'Fac', 'Spec')`))).toMatch(/permission denied|not authenticated/);
+    for (let k = 0; k < 5; k++) await run(I, "select public.add_custom_major($1, $2, $3)", [UNI, `Limit Fac ${k}`, `Limit Spec ${k}`]);
+    expect(await msg(run(I, "select public.add_custom_major($1, 'Limit Fac 9', 'Limit Spec 9')", [UNI]))).toMatch(/too many/);
+  });
+
+  it("an explicit campus opt-out is kept; new profiles default to visible", async () => {
+    await run(E, "select public.set_campus_discoverable(false)");
+    expect((await raw("select campus_discoverable from public.profiles where id = $1", [E]))[0]!.campus_discoverable).toBe(false);
+    expect((await raw("select campus_discoverable from public.profiles where id = $1", [I]))[0]!.campus_discoverable).toBe(true);
+  });
+
+  it("campus_profile / search_campus: name, username, university, specialty, photo only; photo+specialty hidden when not discoverable", async () => {
+    const maj = (await raw("select id from public.majors where is_custom limit 1"))[0]!.id;
+    await raw("update public.profiles set major_id = $2, avatar_url = $3 where id = $1", [B, maj, `${AV}${B}/a.png`]);
+    await raw("update public.profiles set major_id = $2, avatar_url = $3 where id = $1", [E, maj, `${AV}${E}/a.png`]);
+    const p = (await rows(A, "select public.campus_profile($1) as p", [B]))[0]!.p;
+    expect(Object.keys(p).sort()).toEqual(["avatar_url", "bio", "discoverable", "display_name", "follower_count", "following_count", "id", "is_following", "is_self", "major_name", "post_count", "university_id", "university_name", "username"]);
+    expect(p.avatar_url).toBe(`${AV}${B}/a.png`);
+    expect(p.major_name).not.toBeNull();
+    const hidden = (await rows(A, "select public.campus_profile($1) as p", [E]))[0]!.p; // E opted out
+    expect(hidden).toMatchObject({ avatar_url: null, major_name: null, bio: null });
+    expect((await rows(E, "select public.campus_profile($1) as p", [E]))[0]!.p.avatar_url).toBe(`${AV}${E}/a.png`); // self sees own
+    const sr = (await rows(A, "select public.search_campus('U1', 10) as r"))[0]!.r;
+    expect(sr.people.length).toBeGreaterThan(0);
+    for (const x of sr.people) expect(Object.keys(x).sort()).toEqual(["avatar_url", "display_name", "id", "major_name", "university_name", "username"]);
+    expect((await rows(A, "select public.search_campus('U4', 10) as r"))[0]!.r.people).toHaveLength(0); // E (U4) opted out
   });
 });

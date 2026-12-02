@@ -3,7 +3,7 @@
 import { Badge } from "@unimate/ui";
 import type { StructuredCitation } from "@/lib/edge";
 import { useT } from "@unimate/i18n/react";
-import { isUngroundedAnswer, pageLabel, segmentAnswer } from "./citations";
+import { isUngroundedAnswer, pageLabel, segmentAnswer, type CiteUnit } from "./citations";
 
 /** Renders an assistant answer. Chips come ONLY from the validated structured `citations`; the text is plain text. */
 export function CitedAnswer({
@@ -11,11 +11,13 @@ export function CitedAnswer({
   citations,
   onSelect,
   selectedId,
+  unit = "page",
 }: {
   answer: string;
   citations: StructuredCitation[];
   onSelect: (chunkId: string) => void;
   selectedId?: string | null;
+  unit?: CiteUnit;
 }) {
   const t = useT();
   const parts = segmentAnswer(answer, citations);
@@ -23,7 +25,7 @@ export function CitedAnswer({
 
   const label = (c: StructuredCitation) => {
     const p = pageLabel(c);
-    return p.kind === "single" ? t("chat.pageSingle", { n: p.n }) : p.kind === "range" ? t("chat.pageRange", { a: p.a, b: p.b }) : t("chat.sourceTitle");
+    return p.kind === "single" ? t(`chat.${unit}Single`, { n: p.n }) : p.kind === "range" ? t(`chat.${unit}Range`, { a: p.a, b: p.b }) : t("chat.sourceTitle");
   };
 
   return (

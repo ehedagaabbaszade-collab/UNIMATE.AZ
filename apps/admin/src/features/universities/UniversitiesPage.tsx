@@ -13,7 +13,7 @@ const TONE = { pending: "warning", approved: "success", rejected: "danger", none
 export function UniversitiesPage() {
   const { t, dateTime } = useI18n();
   const api = useAdminApi();
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>("pending");
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>("approved");
   const [page, setPage] = useState(0);
   const state = useAsync(() => api.universityRequests(status, page), [status, page]);
   const { open, dialog } = useActDialog(state.reload);
@@ -65,7 +65,7 @@ export function UniversitiesPage() {
           label={t("admin.common.status")}
           value={status}
           onChange={(e) => {
-            setStatus(STATUSES.find((s) => s === e.target.value) ?? "pending");
+            setStatus(STATUSES.find((s) => s === e.target.value) ?? "approved");
             setPage(0);
           }}
         >

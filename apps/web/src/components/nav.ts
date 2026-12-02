@@ -4,43 +4,40 @@ import type { Locale, MessageKey } from "@unimate/i18n";
 export interface NavItem { href: string; key: MessageKey; icon: IconName }
 export interface NavGroup { id: "home" | "study" | "plan" | "grow"; label: MessageKey | null; items: readonly NavItem[] }
 
-/** Sidebar information architecture: what students do daily first, then study, organise, grow. */
+/** Sidebar: exactly six sections (founder decision 2026-12-02). Everything else stays reachable from them and the command palette. */
 export const NAV_GROUPS: readonly NavGroup[] = [
-  { id: "home", label: null, items: [{ href: "/dashboard", key: "nav.dashboard", icon: "home" }] },
   {
-    id: "study",
-    label: "nav.groups.study",
+    id: "home",
+    label: null,
     items: [
       { href: "/study", key: "brand.module.aiStudy", icon: "ai-study" },
-      { href: "/documents", key: "nav.documents", icon: "materials" },
-      { href: "/flashcards", key: "nav.flashcards", icon: "flashcard" },
-      { href: "/notes", key: "brand.module.notes", icon: "notes" },
-      { href: "/writing", key: "writing.title", icon: "notes" },
-      { href: "/quizzes", key: "mobile.quizzes.title", icon: "flashcard" },
-      { href: "/classes", key: "teach.class.title", icon: "group" },
-    ],
-  },
-  {
-    id: "plan",
-    label: "nav.groups.plan",
-    items: [
       { href: "/planner", key: "nav.planner", icon: "planner" },
-      { href: "/focus", key: "nav.focus", icon: "pomodoro" },
-      { href: "/gpa", key: "nav.gpa", icon: "gpa" },
-      { href: "/courses", key: "semester.title", icon: "tasks" },
-      { href: "/budget", key: "budget.title", icon: "wallet" },
-    ],
-  },
-  {
-    id: "grow",
-    label: "nav.groups.grow",
-    items: [
-      { href: "/campus", key: "brand.module.campus", icon: "campus" },
       { href: "/career", key: "brand.module.career", icon: "career" },
-      { href: "/colleges", key: "colleges.viewColleges", icon: "institution" },
-      { href: "/gamification", key: "brand.module.gamification", icon: "gamification" },
+      { href: "/campus", key: "brand.module.campus", icon: "campus" },
+      { href: "/budget", key: "budget.title", icon: "wallet" },
+      { href: "/profile", key: "brand.module.profile", icon: "profile" },
     ],
   },
+];
+
+/** Command palette pages: the old full list, minus Classes (hidden from navigation). */
+const PALETTE_PAGES: readonly NavItem[] = [
+  { href: "/dashboard", key: "nav.dashboard", icon: "home" },
+  { href: "/study", key: "brand.module.aiStudy", icon: "ai-study" },
+  { href: "/documents", key: "nav.documents", icon: "materials" },
+  { href: "/flashcards", key: "nav.flashcards", icon: "flashcard" },
+  { href: "/notes", key: "brand.module.notes", icon: "notes" },
+  { href: "/writing", key: "writing.title", icon: "notes" },
+  { href: "/quizzes", key: "mobile.quizzes.title", icon: "flashcard" },
+  { href: "/planner", key: "nav.planner", icon: "planner" },
+  { href: "/focus", key: "nav.focus", icon: "pomodoro" },
+  { href: "/gpa", key: "nav.gpa", icon: "gpa" },
+  { href: "/courses", key: "semester.title", icon: "tasks" },
+  { href: "/budget", key: "budget.title", icon: "wallet" },
+  { href: "/campus", key: "brand.module.campus", icon: "campus" },
+  { href: "/career", key: "brand.module.career", icon: "career" },
+  { href: "/colleges", key: "colleges.viewColleges", icon: "institution" },
+  { href: "/gamification", key: "brand.module.gamification", icon: "gamification" },
 ];
 
 const TEACHER_ITEMS: readonly NavItem[] = [
@@ -72,7 +69,7 @@ export const ACTIONS: readonly NavItem[] = [
   { href: "/notes/upload", key: "palette.shareNote", icon: "notes" },
 ];
 
-export const PAGES: readonly NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), { href: "/profile", key: "brand.module.profile", icon: "profile" }, SETTINGS_ITEM, { href: "/notifications", key: "notifications.title", icon: "notifications" }];
+export const PAGES: readonly NavItem[] = [...PALETTE_PAGES, { href: "/profile", key: "brand.module.profile", icon: "profile" }, SETTINGS_ITEM, { href: "/notifications", key: "notifications.title", icon: "notifications" }];
 
 export const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 

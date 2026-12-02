@@ -1,16 +1,13 @@
 import { LOCALES, LOCALE_NAMES, createTranslator } from "@unimate/i18n";
 import { useI18n } from "@unimate/i18n/react";
 import { useRouter, type Href } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Alert, Image, Switch, View, useWindowDimensions } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Switch, View, useWindowDimensions } from "react-native";
 import { ModuleIcon } from "../../components/Icon";
 import { SlidingSegmented } from "../../components/SlidingSegmented";
 import { AppText, HeroTitle, ListGroup, ListRow, PressableScale, Screen, useToast } from "../../components/ui";
-import { haptic } from "../../lib/motion";
-import { MODULES, moduleHref } from "../../lib/registry";
+import { FIXED_TABS, MODULES, moduleHref } from "../../lib/registry";
 import { kv, tourKey } from "../../lib/storage";
-import { usePins } from "../../state/pins";
-import { useAppMode } from "../../state/mode";
 import { useLocaleControl } from "../../state/locale";
 import { useSession, useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -21,27 +18,12 @@ import { consentPlatform } from "../legal/LegalGate";
 const THEME_ICONS = { dark: "moon", light: "sun", system: "smartphone" } as const;
 
 /** All modules (tap opens, press and hold pins/unpins it in the tab bar). */
-function ModuleGrid({ uid }: { uid: string }) {
+function ModuleGrid() {
   const { t } = useI18n();
   const router = useRouter();
   const { theme } = useTheme();
-  const { ids, pin, unpin } = usePins(uid);
+  const ids = FIXED_TABS;
   const cols = gridColumns(contentWidth(useWindowDimensions().width));
-  const menu = (id: string, label: string) => {
-    haptic.medium();
-    const isPinned = ids.includes(id);
-    Alert.alert(label, undefined, [
-      {
-        text: t(isPinned ? "mobile.profile.unpin" : "mobile.profile.pin"),
-        style: isPinned ? "destructive" : "default",
-        onPress: () => {
-          if (isPinned) unpin(id);
-          else if (!pin(id)) Alert.alert(t("mobile.profile.pinFull"));
-        },
-      },
-      { text: t("common.cancel"), style: "cancel" },
-    ]);
-  };
   return (
     <ListGroup title={t("mobile.profile.moreModules")}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", paddingVertical: spacing.sm }}>
@@ -52,13 +34,8 @@ function ModuleGrid({ uid }: { uid: string }) {
             <PressableScale
               key={m.id}
               onPress={() => router.push(moduleHref(m, ids) as Href)}
-              onLongPress={() => menu(m.id, label)}
-              delayLongPress={350}
               accessibilityRole="button"
-              accessibilityLabel={isPinned ? `${label}, ${t("mobile.profile.pinned")}` : label}
-              accessibilityHint={t("mobile.profile.morePinHint")}
-              accessibilityActions={[{ name: "longpress", label: t(isPinned ? "mobile.profile.unpin" : "mobile.profile.pin") }]}
-              onAccessibilityAction={() => menu(m.id, label)}
+              accessibilityLabel={label}
               style={{ width: `${100 / cols}%`, alignItems: "center", gap: 6, paddingVertical: spacing.sm }}
             >
               <View>
@@ -72,9 +49,6 @@ function ModuleGrid({ uid }: { uid: string }) {
           );
         })}
       </View>
-      <AppText variant="caption" muted style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
-        {t("mobile.profile.morePinHint")}
-      </AppText>
     </ListGroup>
   );
 }
@@ -88,9 +62,7 @@ export function SettingsScreen() {
   const { signOut, supabase: sb } = useSession();
   const { setLocale } = useLocaleControl();
   const { toast } = useToast();
-  const { mode, setMode } = useAppMode(user.id);
   const avatar = useAvatar(user.id);
-  const switching = useRef(false);
   const [open, setOpen] = useState<"theme" | "lang" | null>(null);
   const toggle = (k: "theme" | "lang") => setOpen((o) => (o === k ? null : k));
   const name = profile?.display_name ?? "";
@@ -136,7 +108,11 @@ export function SettingsScreen() {
         </AppText>
       </PressableScale>
 
-      <ModuleGrid uid={user.id} />
+      <ListGroup>
+        <ListRow icon="home" iconColor={theme.text} title={t("nav.dashboard")} onPress={go("/home")} />
+      </ListGroup>
+
+      <ModuleGrid />
 
       <ListGroup title={t("mobile.profile.settingsPersonalize")}>
         <ListRow icon="palette" iconColor={theme.active} title={t("mobile.profile.settingsAppearance")} subtitle={t("mobile.profile.settingsAppearanceSub")} onPress={() => toggle("theme")} />
@@ -161,7 +137,6 @@ export function SettingsScreen() {
             />
           </View>
         ) : null}
-        <ListRow icon="sparkles" iconColor={theme.active} title={t("mobile.profile.upgrade")} subtitle={t("mobile.profile.upgradeSub")} onPress={go("/plans")} />
       </ListGroup>
 
       <ListGroup title={t("mobile.profile.settingsHelp")}>
@@ -170,34 +145,15 @@ export function SettingsScreen() {
         <ListRow icon="notes" iconColor={theme.text} title={t("legal.licenses.title")} onPress={go("/legal/licenses")} />
         {marketing === null ? null : <ListRow icon="announcement" iconColor={theme.text} title={t("consent.marketingTitle")} subtitle={t("consent.marketingBody")} trailing={<Switch value={marketing} onValueChange={(v) => void toggleMarketing(v)} accessibilityLabel={t("consent.marketingTitle")} />} />}
         <ListRow icon="locked" iconColor={theme.text} title={t("mobile.profile.privacyRow")} subtitle={t("mobile.profile.privacySub")} onPress={go("/privacy")} />
-        {mode !== "teacher" ? (
-          <ListRow
+        <ListRow
             icon="home"
             iconColor={theme.text}
             title={t("teach.switch.replayTour")}
             onPress={async () => {
               await kv.removeItem(tourKey(user.id)).catch(() => undefined);
-              router.replace("/");
+              router.replace("/home");
             }}
           />
-        ) : null}
-        <ListRow
-          icon="settings"
-          iconColor={theme.text}
-          title={t("teach.switch.change")}
-          subtitle={t("teach.switch.current", { mode: mode === "teacher" ? t("teach.welcome.teacher") : t("teach.welcome.student") })}
-          onPress={async () => {
-            if (switching.current) return;
-            switching.current = true;
-            const next = mode === "teacher" ? "student" : "teacher";
-            try {
-              await setMode(next);
-              router.replace(next === "teacher" ? "/teacher" : "/");
-            } finally {
-              switching.current = false;
-            }
-          }}
-        />
       </ListGroup>
 
       <ListGroup>

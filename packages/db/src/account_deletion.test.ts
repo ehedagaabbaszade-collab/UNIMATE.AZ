@@ -38,6 +38,7 @@ interface Fk {
 }
 // Column values the generic type-based seeder cannot guess (CHECK constraints). {uid}/{other} are substituted.
 const OVERRIDES: Record<string, Record<string, string>> = {
+  custom_academic_entries: { entity: "'university'" },
   audit_logs: { action: "'seed.action'" },
   documents: { storage_path: "'{uid}/' || gen_random_uuid()::text || '.pdf'", idempotency_key: "'idem-' || gen_random_uuid()::text", title: "'Seed doc'" },
   processing_jobs: { kind: "'chunk'", idempotency_key: "'job-' || gen_random_uuid()::text" },
@@ -79,7 +80,8 @@ const OVERRIDES: Record<string, Record<string, string>> = {
   account_deletion_requests: { status: "'pending'" },
   event_rsvps: { status: "'going'" },
   campus_actions: { kind: "'seed'" },
-  reactions: { post_id: "(select id from public.posts order by created_at limit 1)" },
+  budget_transactions: { type: "'expense'" },
+  reactions: { post_id:"(select id from public.posts order by created_at limit 1)" },
 };
 // reports: exactly one target column may be set (num_nonnulls = 1); handled per pair in the seeder.
 

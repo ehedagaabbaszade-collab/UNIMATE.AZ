@@ -1,27 +1,16 @@
 "use client";
 
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, dayKey, monthKey, parseAzn, summarize, type BudgetEntry } from "@unimate/core";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, dayKey, monthKey, newUuid, parseAzn, summarize, type BudgetEntry } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
 import { Button, Card, EmptyState, Input, Select } from "@unimate/ui";
 import { useEffect, useMemo, useState } from "react";
-import { z } from "zod";
-import { useUser } from "@/components/user";
-import { newId, useLocalValue } from "@/lib/local-value";
+import { LoadError } from "@/components/LoadError";
+import { useBudgetStore } from "./api";
 import s from "./BudgetPage.module.css";
-
-const base = { id: z.string(), amount: z.number().int().positive().max(1_000_000_000), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(80).optional() };
-const entrySchema = z.discriminatedUnion("kind", [
-  z.object({ ...base, kind: z.literal("expense"), category: z.enum(EXPENSE_CATEGORIES) }),
-  z.object({ ...base, kind: z.literal("income"), category: z.enum(INCOME_CATEGORIES) }),
-]);
-const storeSchema = z.object({ entries: z.array(entrySchema).max(5000), monthlyLimit: z.number().int().positive().nullable() });
-type Store = z.infer<typeof storeSchema>;
-const EMPTY: Store = { entries: [], monthlyLimit: null };
 
 export function BudgetPage() {
   const { t, currency, date } = useI18n();
-  const user = useUser();
-  const store = useLocalValue(`um.budget.${user.id}`, storeSchema, EMPTY);
+  const store = useBudgetStore();
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [category, setCategory] = useState<string>("food");
   const [amount, setAmount] = useState("");
@@ -44,20 +33,22 @@ export function BudgetPage() {
   function add() {
     const q = parseAzn(amount);
     if (q === null) return setError(t("budget.amountInvalid"));
-    const entry = { id: newId(), kind, amount: q, category, date: dayKey(new Date()), ...(note.trim() ? { note: note.trim().slice(0, 80) } : {}) } as BudgetEntry;
+    const entry = { id: newUuid(), kind, amount: q, category, date: dayKey(new Date()), ...(note.trim() ? { note: note.trim().slice(0, 80) } : {}) } as BudgetEntry;
     if (!store.update((st) => ({ ...st, entries: [...st.entries, entry].slice(-5000) }))) return setError(t("common.genericError"));
     setError(null);
     setAmount("");
     setNote("");
   }
 
-  if (!store.ready) return null;
+  if (!store.ready) return <p className="um-muted" role="status">{t("common.loading")}</p>;
+  if (store.error === "load") return <LoadError onRetry={store.reload} />;
 
   return (
     <div className="stack-lg">
       <div className="page-head">
         <h1>{t("budget.title")}</h1>
       </div>
+      {store.error === "save" ? <p className="err-box" role="alert">{t("common.syncSaveError")}</p> : null}
 
       <div className={s.hero}>
         <small>{date(today, { month: "long", year: "numeric" })}</small>

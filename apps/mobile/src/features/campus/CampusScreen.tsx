@@ -29,7 +29,7 @@ function UniversityOffer({ mine, onJoined }: { mine: CommunityListItem[] | undef
   const [busy, setBusy] = useState(false);
   if (!uni || !mine || !name.data || mine.some((c) => c.kind === "university" && c.university_id === uni)) return null;
   if (!status.data) return null;
-  if (status.data !== "approved")
+  if (status.data === "rejected")
     return (
       <Card strong>
         <AppText variant="heading">{t("campus.communities.universityLockedTitle")}</AppText>
@@ -462,7 +462,7 @@ function SearchResults({ q }: { q: string }) {
     <View style={{ gap: spacing.lg }}>
       {section(t("campus.search.communities"), res.data!.communities.map((c) => row(c.id, c.name, t(`campus.communities.kind.${c.kind}`), `/campus/community/${c.id}`, "group")))}
       {section(t("campus.search.posts"), res.data!.posts.map((p) => row(p.id, p.title, `${p.community_name} · ${p.snippet}`, `/campus/post/${p.id}`, "post")))}
-      {section(t("campus.search.people"), res.data!.people.map((p) => row(p.id, p.display_name ?? p.username ?? "", p.university_name ?? "", `/campus/user/${p.id}`, "profile")))}
+      {section(t("campus.search.people"), res.data!.people.map((p) => row(p.id, p.display_name ?? p.username ?? "", [p.university_name, p.major_name].filter(Boolean).join(" · "), `/campus/user/${p.id}`, "profile")))}
     </View>
   );
 }

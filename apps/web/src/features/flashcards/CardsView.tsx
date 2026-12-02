@@ -26,12 +26,14 @@ export function CardsView({ documentId }: { documentId?: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<EdgeError | null>(null);
   const [dbErr, setDbErr] = useState<string | null>(null);
+  const [partial, setPartial] = useState<{ used: number; total: number } | null>(null);
 
   async function generate() {
     if (!documentId) return;
     setBusy(true);
     setErr(null);
     setDbErr(null);
+    setPartial(null);
     const res = await generateFlashcardMaterial(documentId, 15, locale);
     if (!res.ok) {
       setBusy(false);
@@ -42,6 +44,7 @@ export function CardsView({ documentId }: { documentId?: string }) {
       .insert(res.data.output.cards.map((c) => ({ user_id: user.id, document_id: documentId, front: c.front, back: c.back })));
     setBusy(false);
     if (error) return setDbErr(error.message);
+    setPartial(res.data.truncated && res.data.sections ? res.data.sections : null);
     cards.reload();
   }
 
@@ -66,6 +69,7 @@ export function CardsView({ documentId }: { documentId?: string }) {
       </div>
       {err ? <EdgeNotice error={err} /> : null}
       {dbErr ? <p className="err-box" role="alert">{dbErr}</p> : null}
+      {partial ? <p className="warn-box" role="status">{t("summary.partial", partial)}</p> : null}
     </div>
   );
 }

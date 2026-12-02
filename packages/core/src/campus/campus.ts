@@ -137,6 +137,8 @@ export interface CampusProfile {
   username: string | null;
   university_id: string | null;
   university_name: string | null;
+  avatar_url: string | null;
+  major_name: string | null;
   is_self: boolean;
   discoverable: boolean;
   bio: string | null;
@@ -148,7 +150,7 @@ export interface CampusProfile {
 export interface CampusSearchResult {
   communities: Array<{ id: string; name: string; kind: CommunityKind; visibility: string; description: string | null }>;
   posts: Array<{ id: string; title: string; kind: PostKind; community_id: string; community_name: string; created_at: string; snippet: string }>;
-  people: Array<{ id: string; display_name: string | null; username: string | null; university_name: string | null }>;
+  people: Array<{ id: string; display_name: string | null; username: string | null; university_name: string | null; avatar_url: string | null; major_name: string | null }>;
 }
 
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));

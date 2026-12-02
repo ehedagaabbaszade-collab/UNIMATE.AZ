@@ -1,4 +1,4 @@
-import { PRICE_AZN, parseMyProgress } from "@unimate/core";
+import { parseMyProgress } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -36,7 +36,7 @@ export function ProfileScreen() {
   const { toast } = useToast();
   const avatar = useAvatar(user.id);
   // Teacher mode has no Settings tab, so the way back to student mode must live here too.
-  const { mode, setMode } = useAppMode(user.id);
+  const { mode } = useAppMode(user.id);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -129,7 +129,6 @@ export function ProfileScreen() {
   const av = 88;
   const nameStyle = { fontWeight: "300", fontSize: 30, lineHeight: 36, letterSpacing: -0.8, textAlign: "center" } as const;
   const unread = info.data?.unread ?? 0;
-  const price = shownPlan && shownPlan !== "GROUP" ? PRICE_AZN[shownPlan] : 0;
   const confirmSignOut = () =>
     Alert.alert(t("nav.signOut"), undefined, [
       { text: t("nav.signOut"), style: "destructive", onPress: () => void signOut() },
@@ -199,9 +198,9 @@ export function ProfileScreen() {
         <AppText variant="caption" muted numberOfLines={1}>
           {info.data?.university ?? t("mobile.profile.noInstitution")}
         </AppText>
-        {info.data?.uniStatus === "pending" || info.data?.uniStatus === "approved" || info.data?.uniStatus === "rejected" ? (
+        {info.data?.uniStatus === "rejected" ? (
           <AppText variant="caption" muted>
-            {t(info.data.uniStatus === "pending" ? "mobile.profile.uniPending" : info.data.uniStatus === "approved" ? "mobile.profile.uniApproved" : "mobile.profile.uniRejected")}
+            {t("mobile.profile.uniRejected")}
           </AppText>
         ) : null}
       </View>
@@ -211,17 +210,7 @@ export function ProfileScreen() {
           <ListRow
             icon="sparkles"
             title={t(`mobile.profile.plans.name.${shownPlan}`)}
-            subtitle={price ? `${t("mobile.profile.plans.price", { amount: price })}${t("mobile.profile.plans.perMonth")}` : t("usage.plan.FREE")}
-            trailing={
-              shownPlan !== "PRO" ? (
-                <View style={{ paddingHorizontal: 10, minHeight: 24, justifyContent: "center", borderRadius: 999, backgroundColor: theme.primarySoft }}>
-                  <AppText maxFontSizeMultiplier={1.2} style={{ color: theme.active, fontSize: 12, fontWeight: "600" }}>
-                    {t("mobile.profile.plans.cta")}
-                  </AppText>
-                </View>
-              ) : undefined
-            }
-            onPress={() => router.push("/plans")}
+            subtitle={t(`usage.plan.${shownPlan}`)}
           />
         </ListGroup>
       ) : null}
@@ -234,16 +223,7 @@ export function ProfileScreen() {
       </ListGroup>
 
       <ListGroup>
-        <ListRow
-          icon="profile"
-          title={t("teach.switch.change")}
-          subtitle={t("teach.switch.current", { mode: mode === "teacher" ? t("teach.welcome.teacher") : t("teach.welcome.student") })}
-          onPress={async () => {
-            const next = mode === "teacher" ? "student" : "teacher";
-            await setMode(next);
-            router.replace(next === "teacher" ? "/teacher" : "/");
-          }}
-        />
+        <ListRow icon="wallet" title={t("mobile.profile.financeRow")} onPress={() => router.push("/budget")} />
         {mode === "teacher" ? null : <ListRow icon="settings" title={t("nav.settings")} onPress={() => router.navigate("/more")} />}
         <ListRow icon="xp" title={t("gamification.levelProgress")} trailing={info.data?.level ? t("gamification.level", { n: info.data.level }) : undefined} onPress={() => router.push("/gamification")} />
         <ListRow icon="locked" title={t("mobile.profile.privacyRow")} onPress={() => router.push("/privacy")} />

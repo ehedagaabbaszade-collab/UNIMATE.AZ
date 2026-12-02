@@ -2,7 +2,9 @@
 
 import { Button, Card, Input, ProgressRing, Select } from "@unimate/ui";
 import { useMemo, useState } from "react";
+import { AZ_100_SCALE, LETTER_4_SCALE, gpaRowsSnapshot } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
+import { GpaHistory } from "./GpaHistory";
 import { LETTERS, computeGpa, type BandInput, type GpaRow, type ScaleMode } from "./compute";
 
 let counter = 0;
@@ -22,6 +24,10 @@ export function GpaCalculator() {
   const [rows, setRows] = useState<GpaRow[]>(() => [emptyRow(), emptyRow(), emptyRow()]);
 
   const outcome = useMemo(() => computeGpa(mode, bands, rows), [mode, bands, rows]);
+  const snapshot = useMemo(
+    () => (outcome.ok && outcome.gpa !== null ? { scaleId: mode === "az" ? AZ_100_SCALE.id : mode === "letter" ? LETTER_4_SCALE.id : "custom", gpa: outcome.gpa, totalCredits: outcome.totalCredits, courses: gpaRowsSnapshot(mode === "letter", rows) } : null),
+    [outcome, mode, rows],
+  );
   const patchRow = (id: string, p: Partial<GpaRow>) => setRows((cur) => cur.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const patchBand = (id: string, p: Partial<BandInput>) => setBands((cur) => cur.map((b) => (b.id === id ? { ...b, ...p } : b)));
   const maxPoints = 4;
@@ -113,6 +119,8 @@ export function GpaCalculator() {
           )}
         </div>
       </Card>
+
+      <GpaHistory snapshot={snapshot} />
     </div>
   );
 }

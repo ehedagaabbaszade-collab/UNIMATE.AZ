@@ -79,8 +79,7 @@ export const MODULES: readonly ModuleEntry[] = [
   { id: "budget", href: "/budget", icon: "wallet", tileColors: ["#0F766E", "#0E7490"], labelKey: "budget.title", tileOrder: 5.5 },
   { id: "gamification", href: "/gamification", icon: "gamification", module: "gamification", labelKey: "brand.module.gamification", tileOrder: 8 },
   { id: "focus", href: "/focus", icon: "pomodoro", tileColors: ["#B45309", "#C2410C"], labelKey: "nav.focus", tileOrder: 5.2 },
-  // Teacher classes (exams, assignments). Not a Home tile: reached from More, pinnable to the tab bar.
-  { id: "classes", href: "/classes", icon: "institution", labelKey: "teach.class.title" },
+  // Classes (id "classes", /classes) are hidden from navigation (founder decision 2026-12-02); screens and routes are kept.
   { id: "gpa", href: "/gpa", icon: "gpa", tileColors: ["#2563EB", "#4F46E5"], labelKey: "nav.gpa", tileOrder: 10 },
 ];
 
@@ -89,6 +88,8 @@ const byOrder = <T,>(get: (m: ModuleEntry) => T | undefined) => (a: ModuleEntry,
 /** Bar: Home + up to MAX_PINS user-pinned modules + More. iOS shows at most 5 tabs before adding its own "More". */
 export const MAX_PINS = 3;
 export const DEFAULT_PINS: readonly string[] = ["aiStudy", "career", "campus"];
+/** Bottom bar (founder decision 2026-12-02): AI Study, Planner, Career, Campus, then Profil (not a module). */
+export const FIXED_TABS: readonly string[] = ["aiStudy", "planner", "career", "campus"];
 /** The Home grid is 3x3: when more than 9 tiles are registered, 8 are shown plus a "more" tile. */
 export const MAX_TILES = 9;
 

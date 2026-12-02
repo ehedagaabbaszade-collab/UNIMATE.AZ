@@ -49,6 +49,11 @@ export class MemoryStorage implements StorageReader {
   readonly files = new Map<string, Uint8Array>();
   readonly sizeOverride = new Map<string, number>();
   reads = 0;
+  removed: string[] = [];
+  async remove(path: string) {
+    this.files.delete(path);
+    this.removed.push(path);
+  }
   async size(path: string) {
     return this.sizeOverride.get(path) ?? this.files.get(path)?.length ?? 0;
   }
@@ -77,8 +82,9 @@ export async function putDoc(
   filename: string,
   mime: string,
   bytes: Uint8Array,
+  localOriginal = false,
 ): Promise<string> {
-  const id = await insertDoc(env.db, userId, { filename, mime });
+  const id = await insertDoc(env.db, userId, { filename, mime, localOriginal });
   const { rows } = await env.db.query<{ storage_path: string }>("select storage_path from public.documents where id = $1", [id]);
   storage.files.set(rows[0]!.storage_path, bytes);
   return id;

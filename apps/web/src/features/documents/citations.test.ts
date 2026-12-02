@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUngroundedAnswer, pageLabel, segmentAnswer } from "./citations";
+import { citeUnit, isUngroundedAnswer, pageLabel, segmentAnswer } from "./citations";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -40,4 +40,10 @@ describe("pageLabel", () => {
     expect(pageLabel({ page_start: 3, page_end: null })).toEqual({ kind: "single", n: 3 });
     expect(pageLabel({ page_start: 3, page_end: 5 })).toEqual({ kind: "range", a: 3, b: 5 });
   });
+});
+
+it("citeUnit: DOCX = section, PPTX = slide, else page", () => {
+  expect(citeUnit("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("section");
+  expect(citeUnit("application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("slide");
+  expect(citeUnit("application/pdf")).toBe("page");
 });

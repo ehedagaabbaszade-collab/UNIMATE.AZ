@@ -35,6 +35,14 @@ describe("DOCX / PPTX", () => {
     expect(pages[0]!.text.trim()).toBe(`${AZ}
 a < b & c`);
   });
+  it("DOCX: long text is split into numbered sections (paragraph blocks), nothing lost", async () => {
+    const paras = Array.from({ length: 30 }, (_, i) => `Paragraph ${i} ` + "x".repeat(990));
+    const pages = await extractDocx(await buildDocx(paras));
+    expect(pages.length).toBeGreaterThan(2);
+    expect(pages.map((p) => p.page)).toEqual(pages.map((_, i) => i + 1));
+    const all = pages.map((p) => p.text).join("\n");
+    for (const i of [0, 15, 29]) expect(all).toContain(`Paragraph ${i} `);
+  });
   it("PPTX: one page per slide in numeric order, Azerbaijani preserved", async () => {
     const slides = Array.from({ length: 11 }, (_, i) => [`Slayd ${i + 1}`, i === 0 ? AZ : "x"]);
     const pages = await extractPptx(await buildPptx(slides));

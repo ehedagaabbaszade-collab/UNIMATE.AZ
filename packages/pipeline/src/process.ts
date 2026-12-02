@@ -19,6 +19,8 @@ export interface StorageReader {
   readHead(path: string, n: number): Promise<Uint8Array>;
   /** Whole object. Only called after size has been validated. */
   read(path: string): Promise<Uint8Array>;
+  /** Deletes the transient staging object (the user's original lives on their device). Absent = nothing to delete. */
+  remove?(path: string): Promise<void>;
 }
 
 export interface ProcessDeps {
@@ -180,10 +182,45 @@ export async function processDocument(
   return { pages: pages.length, chunks: chunks.length, ocrPages, emptyPages };
 }
 
+/**
+ * Terminal state reached: delete the staging object, then record that the cloud copy is gone. Best effort and never
+ * throws (a leftover object is harmless and a later run retries); the row is only marked once the delete succeeded.
+ */
+export async function dropStagingCopy(deps: Pick<ProcessDeps, "repo" | "storage">, documentId: string): Promise<void> {
+  try {
+    if (!deps.storage.remove) return;
+    const doc = await deps.repo.getDocument(documentId);
+    if (!doc?.localOriginal) return; // legacy / import-resource rows: the cloud object is the only copy
+    assertStoragePath(doc.storagePath, doc.userId);
+    await deps.storage.remove(doc.storagePath);
+    await deps.repo.markCloudCopyRemoved(documentId);
+  } catch (e) {
+    console.error("staging cleanup failed", e instanceof Error ? e.name : "unknown");
+  }
+}
+
+/** Scheduled sweep: removes staging objects of terminal or >24h-old documents that the job path missed. Returns count removed. */
+export async function sweepStaging(deps: Pick<ProcessDeps, "repo" | "storage">, now: Date = new Date(), limit = 100): Promise<number> {
+  if (!deps.storage.remove) return 0;
+  let n = 0;
+  for (const d of await deps.repo.listStagingToSweep(now, limit)) {
+    try {
+      assertStoragePath(d.storagePath, d.userId);
+      await deps.storage.remove(d.storagePath);
+      await deps.repo.markCloudCopyRemoved(d.id);
+      n++;
+    } catch (e) {
+      console.error("staging sweep failed", e instanceof Error ? e.name : "unknown");
+    }
+  }
+  return n;
+}
+
 /** Handlers + terminal-failure hook that wire processDocument into the JobRunner. */
 export function documentJobRunner(deps: ProcessDeps, workerId: string, opts: { staleLockMs?: number } = {}): JobRunner {
   const handler: JobHandler = async (job) => {
     await processDocument(deps, job.documentId, { jobId: job.id, workerId, attempt: job.attempts });
+    await dropStagingCopy(deps, job.documentId);
   };
   return new JobRunner({
     repo: deps.repo,
@@ -198,6 +235,7 @@ export function documentJobRunner(deps: ProcessDeps, workerId: string, opts: { s
       } catch (e) {
         first = e;
       }
+      await dropStagingCopy(deps, job.documentId);
       const period = job.payload.quotaPeriod;
       // exactly once: the 'quotaReleased' marker and the counter decrement commit together
       if (typeof period === "string") await deps.repo.releaseJobUsage(job, "upload_doc", period);
@@ -219,14 +257,29 @@ export async function submitDocument(
   if (!doc || doc.userId !== input.userId) throw new PipelineError("not_found", "Document not found", false);
   if (doc.status === "pending_upload") throw new PipelineError("not_uploaded", "Document has not been uploaded yet", false);
 
+  // Retry after a terminal failure: the base key is spent, so a failed/dead latest job gets the next numbered key.
+  const base = `process-document:${doc.id}`;
+  let key = base;
+  for (let n = 1, j = await deps.repo.getJobByIdempotencyKey(key); j; n++) {
+    if (j.state !== "failed" && j.state !== "dead") break;
+    if (n > 5) throw new PipelineError("retry_limit", "Too many retries for this document", false);
+    key = `${base}:${n}`;
+    j = await deps.repo.getJobByIdempotencyKey(key);
+  }
+
+  const isRetry = key !== base;
+  // The re-uploaded object must be findable by the sweep even if the quota check below rejects the retry.
+  if (isRetry) await deps.repo.markCloudCopyRemoved(doc.id, false);
   const plan = await deps.repo.getPlan(input.userId, now);
   const reservation = await consumeQuota(deps.repo, input.userId, plan, { type: "upload_doc", pages: 1 }, now);
   try {
+    // Reopen before enqueueing so a worker that claims the new job is never overwritten; never clobber 'processing'.
+    if (isRetry && doc.status === "failed") await deps.repo.setDocumentStatus(doc.id, "uploaded", { error: null, unlessStatus: "processing" });
     const job = await deps.repo.enqueueJob({
       documentId: doc.id,
       userId: doc.userId,
       kind: "extract_text",
-      idempotencyKey: `process-document:${doc.id}`,
+      idempotencyKey: key,
       payload: { quotaPeriod: monthStart(now) },
       runAfter: now,
     });
@@ -234,7 +287,7 @@ export async function submitDocument(
     return { job, created: job.created ?? false };
   } catch (e) {
     // The insert may have committed before the error surfaced: look the job up before giving the unit back.
-    const existing = await deps.repo.getJobByIdempotencyKey(`process-document:${doc.id}`).catch(() => null);
+    const existing = await deps.repo.getJobByIdempotencyKey(key).catch(() => null);
     if (existing) return { job: existing, created: false };
     await reservation.release().catch(() => {});
     throw new PipelineError("enqueue_failed", sanitizeError(e), true);

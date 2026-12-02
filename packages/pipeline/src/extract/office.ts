@@ -39,14 +39,30 @@ export interface OfficeExtractOptions {
   checkPages?: (pages: number) => void;
 }
 
+/** Target size of one DOCX section (a "page" number is a paragraph-block index here, shown to users as §N). */
+export const DOCX_SECTION_CHARS = 6000;
+
 /**
- * DOCX has no reliable page boundaries without layout, so the document is one logical page (page 1).
- * Page-accurate citations are therefore not possible for DOCX.
+ * DOCX has no reliable page boundaries without layout, so consecutive paragraphs are grouped into numbered sections
+ * (about DOCX_SECTION_CHARS each, never splitting a paragraph). The number is a section index, NOT a printed page.
  */
 export async function extractDocx(bytes: Uint8Array, opts: OfficeExtractOptions = {}): Promise<ExtractedPage[]> {
   const zip = SafeZip.open(bytes, opts.limits); // BEFORE inflating anything
   const text = paragraphsText(zip.text("word/document.xml"), "w:t", "w:p");
-  return [{ page: 1, text, hasText: text.trim().length > 0 }];
+  const sections: string[] = [];
+  let cur: string[] = [];
+  let len = 0;
+  for (const para of text.split("\n")) {
+    if (len >= DOCX_SECTION_CHARS) {
+      sections.push(cur.join("\n"));
+      cur = [];
+      len = 0;
+    }
+    cur.push(para);
+    len += para.length + 1;
+  }
+  sections.push(cur.join("\n"));
+  return sections.map((t, i) => ({ page: i + 1, text: t, hasText: t.trim().length > 0 }));
 }
 
 /** One page per slide, in numeric slide order. */

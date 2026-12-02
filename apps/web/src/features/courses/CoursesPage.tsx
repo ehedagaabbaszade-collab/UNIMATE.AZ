@@ -4,10 +4,11 @@ import { absenceStatus, examTargets, type AbsenceLevel, type GradingRules } from
 import { useI18n } from "@unimate/i18n/react";
 import { Badge, Button, Card, Dialog, EmptyState, Input } from "@unimate/ui";
 import { useEffect, useState } from "react";
-import { useUser } from "@/components/user";
-import { newId, useLocalValue } from "@/lib/local-value";
+import { newUuid } from "@unimate/core";
+import { LoadError } from "@/components/LoadError";
+import { useCoursesStore } from "./api";
 import s from "./CoursesPage.module.css";
-import { EMPTY_COURSES as EMPTY, coursesKey, coursesStoreSchema as storeSchema, type Course } from "./store";
+import type { Course } from "./store";
 
 const TONE: Record<AbsenceLevel, "success" | "warning" | "danger"> = { ok: "success", warn: "warning", over: "danger" };
 const int = (v: string) => (/^\d{1,3}$/.test(v.trim()) ? Number(v.trim()) : null);
@@ -85,8 +86,7 @@ function CourseCard({ course, rules, onChange, onDelete }: { course: Course; rul
 
 export function CoursesPage() {
   const { t } = useI18n();
-  const user = useUser();
-  const store = useLocalValue(coursesKey(user.id), storeSchema, EMPTY);
+  const store = useCoursesStore();
   const { courses, rules } = store.value;
   const [name, setName] = useState("");
   const [hours, setHours] = useState("60");
@@ -103,7 +103,7 @@ export function CoursesPage() {
     if (!name.trim()) return setFormError(t("semester.nameRequired"));
     if (h === null || h < 1 || h > 600) return setFormError(t("semester.hoursInvalid"));
     if (courses.length >= 40) return setFormError(t("semester.tooMany"));
-    if (!store.update((st) => ({ ...st, courses: [...st.courses, { id: newId(), name: name.trim().slice(0, 120), totalHours: h, missedHours: 0, semesterScore: null }] }))) return setFormError(t("common.genericError"));
+    if (!store.update((st) => ({ ...st, courses: [...st.courses, { id: newUuid(), name: name.trim().slice(0, 120), totalHours: h, missedHours: 0, semesterScore: null }] }))) return setFormError(t("common.genericError"));
     setFormError(null);
     setName("");
   }
@@ -118,7 +118,8 @@ export function CoursesPage() {
     store.update((st) => ({ ...st, rules: { ...st.rules, absenceLimitPct: limit, examMin, passTotal: pass } }));
   }
 
-  if (!store.ready) return null;
+  if (!store.ready) return <p className="um-muted" role="status">{t("common.loading")}</p>;
+  if (store.error === "load") return <LoadError onRetry={store.reload} />;
 
   return (
     <div className="stack-lg">
@@ -126,6 +127,7 @@ export function CoursesPage() {
         <h1>{t("semester.title")}</h1>
         <p>{t("semester.subtitle")}</p>
       </div>
+      {store.error === "save" ? <p className="err-box" role="alert">{t("common.syncSaveError")}</p> : null}
       {courses.length > 0 ? (
         <div className="grid-2">
           <Card>

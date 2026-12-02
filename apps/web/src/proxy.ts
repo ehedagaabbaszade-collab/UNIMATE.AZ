@@ -53,9 +53,12 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
-  if (signedIn && (pathname === "/teacher" || pathname.startsWith("/teacher/")) && request.cookies.get(MODE_COOKIE)?.value !== "teacher") {
-    // A teacher deep link must render in the teacher shell even with a stale student cookie.
-    response.cookies.set(MODE_COOKIE, "teacher", { path: "/", maxAge: 31536000, sameSite: "lax" });
+  if (signedIn && /^\/(teacher|classes|class)(\/|$)/.test(pathname)) {
+    // Classes and the teacher portal are hidden (founder decision 2026-12-02): send direct URLs home.
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    url.search = "";
+    return NextResponse.redirect(url);
   }
   return response;
 }

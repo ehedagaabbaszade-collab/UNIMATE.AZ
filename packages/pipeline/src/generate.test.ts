@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PROMPT_TEMPLATES, StructuredOutputError, extractJson, generateFlashcards, generateQuiz, generateSummary, paramsHash, type GenerateDeps } from "./generate";
+import { PROMPT_TEMPLATES, StructuredOutputError, extractJson, generateFlashcards, generateQuiz, generateSummary, paramsHash, windowTexts, type GenerateDeps } from "./generate";
 import { readyDocFromText } from "./fixtures";
 import { Dim1536FakeProvider, createEnv, generateCalls, ids, type TestEnv } from "./test-utils";
 
@@ -233,12 +233,20 @@ describe("quota refunds and hardening (security review)", () => {
   });
 
   it("truncation of a long document is surfaced, also on cache hits", async () => {
-    const doc = await fresh("long ".repeat(400));
+    // summary: map-reduce over the whole text (the tail reaches the model) and not flagged
+    const doc = await fresh("alpha ".repeat(100) + "OMEGA-TAIL");
     const p = new Dim1536FakeProvider(() => SUMMARY);
     const small: GenerateDeps = { ...withDay(p, 6), maxContextChars: 100 };
     const r1 = await generateSummary(small, { userId: ids.alice, documentId: doc, kind: "detailed" });
-    expect(r1.truncated).toBe(true);
-    expect((await generateSummary(small, { userId: ids.alice, documentId: doc, kind: "detailed" })).truncated).toBe(true);
+    expect(r1.truncated).toBe(false);
+    expect(r1.sections.used).toBe(r1.sections.total);
+    const maps = generateCalls(p).filter((c) => c.system?.includes("Condense this part"));
+    expect(maps.length).toBeGreaterThan(1);
+    expect(maps.map((c) => c.prompt).join("")).toContain("OMEGA-TAIL");
+    expect(windowTexts(["a".repeat(250)], 100).join("").length).toBe(250);
+    // more windows than MAX_MAP_WINDOWS: explicit flag
+    const big = await fresh("word ".repeat(1000));
+    expect((await generateSummary({ ...small, maxContextChars: 50 }, { userId: ids.alice, documentId: big, kind: "exam" })).truncated).toBe(true);
     const short = await fresh("tiny");
     expect((await generateSummary(withDay(p, 6), { userId: ids.alice, documentId: short, kind: "short" })).truncated).toBe(false);
   });

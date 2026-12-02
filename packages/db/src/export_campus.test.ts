@@ -94,7 +94,7 @@ describe("export_my_data (campus extension)", () => {
     expect(e.challenge_progress.map((p: any) => p.progress)).toEqual([3]);
     expect(e.leaderboard_opt_in).toBe(true);
     expect(e.follower_count).toBe(1);
-    expect(e.campus_discoverable).toBe(false); // new profiles are not discoverable by default (20260101005600)
+    expect(e.campus_discoverable).toBe(true); // campus-visible by default again (20260101005900)
     // the pre-existing export keys still work (regression for the wrapper chain)
     expect(e.profile.id).toBe(ALICE);
     expect(Array.isArray(e.cv_documents) && Array.isArray(e.opportunity_tracking)).toBe(true);

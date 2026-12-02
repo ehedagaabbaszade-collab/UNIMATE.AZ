@@ -48,6 +48,8 @@ export interface DocumentRow {
   status: DocStatus;
   pageCount: number | null;
   error: string | null;
+  /** true: the user's original lives on their device and the cloud object is transient staging (see documents.local_original). */
+  localOriginal: boolean;
 }
 export interface PageRow {
   page: number;
@@ -128,6 +130,10 @@ export interface Repository {
   getDocument(id: string): Promise<DocumentRow | null>;
   /** `unlessStatus`: skip the update when the document currently has that status (e.g. never overwrite 'ready'). */
   setDocumentStatus(id: string, status: DocStatus, extra?: { pageCount?: number; error?: string | null; unlessStatus?: DocStatus }): Promise<void>;
+  /** Records that the transient staging object was deleted (documents.cloud_deleted_at). */
+  markCloudCopyRemoved(id: string, removed?: boolean): Promise<void>;
+  /** local_original documents whose staging copy may still exist and is no longer needed: terminal (ready/failed) or older than 24h, with no queued/running job. */
+  listStagingToSweep(now: Date, limit?: number): Promise<DocumentRow[]>;
   replaceDocumentContent(documentId: string, pages: PageRow[], chunks: NewChunk[]): Promise<void>;
   /**
    * Replaces pages/chunks AND flips the document to ready in ONE transaction. With `fence`, the write only happens
@@ -162,6 +168,8 @@ export interface Repository {
   createConversation(userId: string, documentId: string, title?: string, language?: { outputLanguage?: StudyLanguage; sourceLanguage?: StudyLanguage }): Promise<string>;
   conversationOwner(conversationId: string): Promise<{ userId: string; documentId: string | null } | null>;
   insertMessage(m: MessageInput): Promise<string>;
+  /** The last `limit` user/assistant messages of a conversation, oldest first. */
+  recentMessages(conversationId: string, limit: number): Promise<{ role: "user" | "assistant"; content: string }[]>;
   recordAiUsage(u: AiUsageInput): Promise<void>;
   ensurePromptVersion(name: string, template: string, model?: string): Promise<PromptVersion>;
   getCachedGeneration(documentId: string, promptVersionId: string, paramsHash: string): Promise<unknown | null>;

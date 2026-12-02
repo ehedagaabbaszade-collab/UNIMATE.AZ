@@ -7,10 +7,11 @@
 //   1. recursively remove every storage object under "<uid>/" in the documents bucket (capped per user),
 //   2. GoTrue admin deleteUser(uid) -> cascades auth.users -> profiles -> all owned rows,
 //   3. record_account_purged(uid) -> audit row `account.purged`.
+// Afterwards sweepStaging removes leftover transient staging objects (documents terminal or older than 24h).
 // Any failure (including the storage cap) records the attempt via record_account_purge_failure and skips the user;
 // later users are still purged. The service-role key stays server-side (serviceClient reads it from the function env).
-import { purgeDueAccounts } from "@unimate/pipeline";
-import { BUCKET, preflight, errorResponse, json, safeEqual, serviceClient } from "../_shared/runtime.ts";
+import { purgeDueAccounts, sweepStaging } from "@unimate/pipeline";
+import { BUCKET, preflight, errorResponse, json, repository, safeEqual, serviceClient, storageReader } from "../_shared/runtime.ts";
 
 /**
  * Buckets with "<uid>/..." folders that the documents-bucket walk in the pipeline does not cover. avatars and resources
@@ -70,7 +71,9 @@ Deno.serve(async (req) => {
       },
       { limit: 25 },
     );
-    return json(req, 200, summary);
+    // Nightly sweep of orphan staging objects (terminal or >24h-old documents); never fails the purge result.
+    const swept = await sweepStaging({ repo: repository(), storage: storageReader() }).catch(() => 0);
+    return json(req, 200, { ...summary, stagingSwept: swept });
   } catch (e) {
     return errorResponse(req, e);
   }

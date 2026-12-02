@@ -10,10 +10,13 @@ import { useI18n } from "@unimate/i18n/react";
 import type { DocStatus, DocumentRow } from "@/lib/db";
 import { edgeErrorMessageKey } from "@/lib/edge";
 import { processDocument } from "@/lib/edge-client";
+import { LocalFilesUnsupportedError, readLocal, removeLocal, saveLocal } from "@/lib/local-files";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { unwrap, useAsync } from "@/lib/use-async";
 import { precheckFile, storagePathFor } from "./upload";
+import { useAiNotice } from "./AiNotice";
+import { DeviceStorage } from "./DeviceStorage";
 import { UsageMeter } from "./UsageMeter";
 
 export const STATUS_TONE: Record<DocStatus, BadgeTone> = { pending_upload: "neutral", uploaded: "info", processing: "primary", ready: "success", failed: "danger" };
@@ -30,6 +33,9 @@ export function DocumentsList() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [storageVersion, setStorageVersion] = useState(0);
+  const aiNotice = useAiNotice();
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   // Live status: poll while anything is still being processed (Realtime is not enabled for these tables).
   const anyInFlight = docs.data?.some((d) => isInFlight(d.status)) ?? false;
@@ -44,6 +50,7 @@ export function DocumentsList() {
       setUploadError(t(`documents.upload_errors.${check.error}` as MessageKey));
       return;
     }
+    if (!(await aiNotice.ask())) return;
     setUploading(true);
     const sb = getBrowserClient();
     const objectId = crypto.randomUUID();
@@ -59,15 +66,24 @@ export function DocumentsList() {
           mime_type: check.mimeType,
           size_bytes: file.size,
           idempotency_key: crypto.randomUUID(),
+          local_original: true,
         })
         .select("id")
         .single<{ id: string }>();
       if (ins.error) throw new Error(ins.error.message);
       const docId = ins.data.id;
 
+      // The original lives on this device; the cloud object is transient staging that process-document deletes.
+      try {
+        await saveLocal(user.id, docId, file);
+      } catch (e) {
+        await sb.from("documents").delete().eq("id", docId);
+        throw e instanceof LocalFilesUnsupportedError ? new Error(t("documents.localUnsupported")) : e;
+      }
       const up = await sb.storage.from("documents").upload(path, file, { contentType: check.mimeType, upsert: false });
       if (up.error) {
         await sb.from("documents").delete().eq("id", docId);
+        await removeLocal(user.id, docId).catch(() => {});
         throw new Error(up.error.message);
       }
       // pending_upload -> uploaded is the only status change the database lets a client make.
@@ -86,24 +102,48 @@ export function DocumentsList() {
     }
   }
 
+  /** Retry: the staging object is gone after processing, so re-upload from the device copy, then process again. */
+  async function retry(d: DocumentRow) {
+    setBusyId(d.id);
+    try {
+      const file = await readLocal(user.id, d.id).catch(() => null);
+      if (!file) return toast(t("documents.retryNoLocal"), "error");
+      const sb = getBrowserClient();
+      await sb.storage.from("documents").remove([d.storage_path]); // a leftover object would make the upload conflict
+      const up = await sb.storage.from("documents").upload(d.storage_path, file, { contentType: d.mime_type, upsert: false });
+      if (up.error) return toast(up.error.message, "error");
+      const proc = await processDocument(d.id);
+      if (proc.ok) toast(t("documents.uploaded"), "success");
+      else toast(t("documents.processStartFailed", { reason: t(edgeErrorMessageKey(proc.error), { message: proc.error.message ?? "" }) }), "error");
+    } finally {
+      setBusyId(null);
+      docs.reload();
+    }
+  }
+
   async function remove(d: DocumentRow) {
     if (!window.confirm(t("documents.deleteConfirm"))) return;
     const sb = getBrowserClient();
+    // storage object first, then the device copy (best effort), then the row
+    await sb.storage.from("documents").remove([d.storage_path]);
+    await removeLocal(user.id, d.id).catch(() => {});
     const del = await sb.from("documents").delete().eq("id", d.id);
     if (del.error) return toast(del.error.message, "error");
-    await sb.storage.from("documents").remove([d.storage_path]);
     toast(t("documents.deleted"), "success");
+    setStorageVersion((v) => v + 1);
     docs.reload();
   }
 
   return (
     <div className="stack-lg">
+      {aiNotice.dialog}
       <div className="page-head">
         <h1>{t("documents.title")}</h1>
         <p>{t("documents.subtitle")}</p>
       </div>
 
       <UsageMeter />
+      <DeviceStorage titles={Object.fromEntries((docs.data ?? []).map((d) => [d.id, d.title]))} version={storageVersion} onChanged={() => setStorageVersion((v) => v + 1)} />
 
       <div className="upload-zone">
         <div className="row">
@@ -173,6 +213,11 @@ export function DocumentsList() {
                   <Link className="um-btn um-btn--secondary um-btn--sm" href={`/documents/${d.id}`}>
                     {t("documents.open")}
                   </Link>
+                  {d.status === "failed" ? (
+                    <Button variant="secondary" size="sm" loading={busyId === d.id} onClick={() => void retry(d)}>
+                      {t("documents.retryProcess")}
+                    </Button>
+                  ) : null}
                   <Button variant="ghost" size="sm" onClick={() => remove(d)}>
                     {t("common.delete")}
                   </Button>

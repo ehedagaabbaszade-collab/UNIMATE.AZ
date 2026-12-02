@@ -1,7 +1,9 @@
+import { AZ_100_SCALE, LETTER_4_SCALE, gpaRowsSnapshot } from "@unimate/core";
 import { useI18n } from "@unimate/i18n/react";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { AppText, Button, Card, Input, Notice, Segmented } from "../../components/ui";
+import { GpaHistory } from "./GpaHistory";
 import { LETTERS, computeGpa, type BandInput, type GpaRow, type ScaleMode } from "../../lib/gpa";
 
 let seq = 0;
@@ -17,6 +19,10 @@ export function GpaCalculator() {
   const [bands, setBands] = useState<BandInput[]>(() => [blankBand()]);
   const out = useMemo(() => computeGpa(mode, bands, rows), [mode, bands, rows]);
 
+  const snapshot = useMemo(
+    () => (out.ok && out.gpa !== null ? { scaleId: mode === "az" ? AZ_100_SCALE.id : mode === "letter" ? LETTER_4_SCALE.id : "custom", gpa: out.gpa, totalCredits: out.totalCredits, courses: gpaRowsSnapshot(mode === "letter", rows) } : null),
+    [out, mode, rows],
+  );
   const patchRow = (id: string, p: Partial<GpaRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const patchBand = (id: string, p: Partial<BandInput>) => setBands((bs) => bs.map((b) => (b.id === id ? { ...b, ...p } : b)));
 
@@ -81,6 +87,7 @@ export function GpaCalculator() {
           {t("gpa.assumption")}
         </AppText>
       </Card>
+      <GpaHistory snapshot={snapshot} />
     </View>
   );
 }

@@ -39,6 +39,8 @@ interface Fk {
 // Column values the generic type-based seeder cannot guess (CHECK constraints). {uid}/{other} are substituted.
 const OVERRIDES: Record<string, Record<string, string>> = {
   custom_academic_entries: { entity: "'university'" },
+  listings: { category: "'books'" },
+  study_partner_profiles: { subjects: "array['math']" },
   audit_logs: { action: "'seed.action'" },
   documents: { storage_path: "'{uid}/' || gen_random_uuid()::text || '.pdf'", idempotency_key: "'idem-' || gen_random_uuid()::text", title: "'Seed doc'" },
   processing_jobs: { kind: "'chunk'", idempotency_key: "'job-' || gen_random_uuid()::text" },
@@ -113,6 +115,7 @@ describe("account purge removes every row owned by the user", () => {
   it("seeds one row per (table, column), purges via purge_due_account_deletions, and nothing remains", async () => {
     const fks = await discover();
     const toProfiles = fks.filter((f) => f.ref === "profiles");
+    const low = await newUser(); // dm_threads needs user_lo < user_hi
     const target = await newUser();
     const other = await newUser();
     const cache = new Map<string, any>();
@@ -132,7 +135,11 @@ describe("account purge removes every row owned by the user", () => {
         if (name === "output_language") continue; // filled by trigger from profiles.locale
         const fk = own.find((f) => f.col === name);
         const required = c.is_nullable === "NO" && c.column_default === null && c.is_generated === "NEVER" && c.is_identity === "NO";
-        if (name === fkCol) {
+        if (table === "dm_threads" && name === "user_lo" && fkCol !== "user_lo") {
+          values[name] = `'${low}'`;
+        } else if (table === "dm_threads" && name === "user_hi" && fkCol === null) {
+          values[name] = `'${target}'`;
+        } else if (name === fkCol) {
           values[name] = `'${target}'`;
         } else if (fkCol === null && fk?.ref === "profiles") {
           values[name] = `'${target}'`; // parent rows: every owner column (even nullable) belongs to the target

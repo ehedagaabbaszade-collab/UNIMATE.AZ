@@ -7,6 +7,9 @@ port = 54321
 port = 54322
 major_version = 15
 
+[functions.assistant]
+entrypoint = "./.build/functions/assistant/index.ts"
+
 [functions.ask-document]
 entrypoint = "./.build/functions/ask-document/index.ts"
 

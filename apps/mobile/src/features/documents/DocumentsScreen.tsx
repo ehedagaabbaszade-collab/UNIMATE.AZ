@@ -144,6 +144,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
     { icon: "summary", title: t("mobile.aiStudy.sugSummary"), hint: t("mobile.aiStudy.sugSummaryHint"), onPress: () => void summarise() },
     { icon: "quiz", title: t("mobile.aiStudy.sugQuiz"), hint: t("mobile.aiStudy.sugQuizHint"), onPress: openDoc },
     { icon: "flashcard", title: t("mobile.aiStudy.sugCards"), hint: t("mobile.aiStudy.sugCardsHint"), onPress: openDoc },
+    { icon: "sparkles", title: t("assistant.title"), hint: t("assistant.cardHint"), onPress: () => router.push({ pathname: "/assistant", params: doc ? { doc: doc.id, title: doc.title } : {} }) },
     { icon: "study-plan", title: t("mobile.aiStudy.sugWriting"), hint: t("mobile.aiStudy.sugWritingHint"), onPress: () => router.push("/writing") },
   ];
 

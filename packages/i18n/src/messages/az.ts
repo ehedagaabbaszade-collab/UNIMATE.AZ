@@ -2215,5 +2215,19 @@ export const az = {
     moveDown: "Aşağı",
   },
   cvWeb: cvWebAz,
+  assistant: {
+    title: "AI köməkçi", subtitle: "Sualını yaz, rejimi seç və cavab al", cardHint: "Hər mövzuda kömək: dərs, imtahan, yazı, karyera",
+    modes: { general: "Ümumi", tutor: "Tutor", exam_coach: "İmtahan məşqçisi", writing: "Yazı", career: "Karyera", planner: "Planlayıcı" },
+    placeholder: "Mesajını yaz…", send: "Göndər", thinking: "Düşünür…", empty: "Rejimi seç və söhbətə başla. Söhbət yalnız bu cihazda saxlanılır.", clear: "Söhbəti sil",
+    notConfigured: "AI hələ qoşulmayıb. Heç nə yaradılmadı və limitindən heç nə çıxılmadı.", plans: "Planlara bax", memorySaved: "Yadda saxlandı: {text}", undo: "Geri al", undone: "Yaddaş qeydi silindi",
+    withDoc: "Sənəd: {title}", noDoc: "Sənədsiz",
+    memory: {
+      title: "AI yaddaşı", row: "Yadda saxlanılanları idarə et", heading: "AI yaddaşı", intro: "Yaddaş aktivdirsə, köməkçi söhbətlərdən vacib faktları (kurslar, cədvəl, məqsədlər, öyrənmə tərzi) yadda saxlayır və növbəti cavablarda istifadə edir. Default olaraq söndürülüb, yalnız sənin razılığınla işləyir. İstədiyin vaxt söndürə və ya silə bilərsən.", toggle: "Köməkçi sənin haqqında yadda saxlasın", offNote: "Yaddaş söndürülüb: aşağıdakı qeydlər cavablarda istifadə olunmur.",
+      categories: { courses: "Kurslar", schedule: "Cədvəl", goals: "Məqsədlər", learning_style: "Öyrənmə tərzi", other: "Digər" },
+      empty: "Hələ heç nə yadda saxlanılmayıb.", add: "Əlavə et", addPlaceholder: "Yeni qeyd (maks. 500 simvol)", category: "Kateqoriya", edit: "Redaktə et", delete: "Sil",
+      clearCategory: "Kateqoriyanı sil", clearAll: "Hamısını sil", confirmTitle: "Silinsin?", confirmBody: "Bu əməliyyat geri qaytarılmır.",
+      turnedOn: "Yaddaş açıldı", turnedOff: "Yaddaş söndürüldü", saved: "Yadda saxlandı", deleted: "Silindi", limit: "Yaddaş limitinə (100) çatdın.",
+    },
+  },
   admin: adminAz,
 } satisfies Messages;

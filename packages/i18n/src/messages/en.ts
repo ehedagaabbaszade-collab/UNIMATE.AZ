@@ -2214,6 +2214,20 @@ export const en = {
     moveDown: "Down",
   },
   cvWeb: cvWebEn,
+  assistant: {
+    title: "AI assistant", subtitle: "Ask anything, pick a mode and get an answer", cardHint: "Help with classes, exams, writing and career",
+    modes: { general: "General", tutor: "Tutor", exam_coach: "Exam coach", writing: "Writing", career: "Career", planner: "Planner" },
+    placeholder: "Type your message…", send: "Send", thinking: "Thinking…", empty: "Pick a mode and start chatting. The chat is stored on this device only.", clear: "Clear chat",
+    notConfigured: "AI is not connected yet. Nothing was generated and nothing was deducted from your limit.", plans: "See plans", memorySaved: "Remembered: {text}", undo: "Undo", undone: "Memory note removed",
+    withDoc: "Document: {title}", noDoc: "No document",
+    memory: {
+      title: "AI memory", row: "Manage what is remembered", heading: "AI memory", intro: "When memory is on, the assistant remembers key facts from chats (courses, schedule, goals, learning style) and uses them in later answers. It is off by default and only works with your consent. You can turn it off or delete everything at any time.", toggle: "Let the assistant remember things about me", offNote: "Memory is off: the notes below are not used in answers.",
+      categories: { courses: "Courses", schedule: "Schedule", goals: "Goals", learning_style: "Learning style", other: "Other" },
+      empty: "Nothing remembered yet.", add: "Add", addPlaceholder: "New note (max 500 characters)", category: "Category", edit: "Edit", delete: "Delete",
+      clearCategory: "Clear category", clearAll: "Delete all", confirmTitle: "Delete?", confirmBody: "This cannot be undone.",
+      turnedOn: "Memory turned on", turnedOff: "Memory turned off", saved: "Saved", deleted: "Deleted", limit: "You reached the memory limit (100).",
+    },
+  },
   admin: adminEn,
 } as const;
 

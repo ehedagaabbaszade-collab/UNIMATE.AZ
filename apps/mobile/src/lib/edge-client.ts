@@ -1,5 +1,7 @@
 import { DocumentDraftSchema, ExamGenResultSchema, SlidesDraftSchema, type ExamGenRequest, type WritingRequest, CvFeedbackResultSchema, CvDescribeResultSchema, type CvDescribeRequest, InterviewQuestionsResultSchema, InterviewScoreResultSchema, type CvLanguage, type InterviewLevel } from "@unimate/core";
+import type { AgentMode } from "@unimate/core";
 import { z } from "zod";
+import { assistantReplySchema } from "./assistant";
 import { askResultSchema, callEdge, flashcardsResultSchema, processResponseSchema, importResourceResponseSchema, resourceUrlResponseSchema, quizResultSchema, summaryResultSchema, type EdgeResult } from "./edge";
 import { getSupabaseEnv } from "./env";
 import { requireSupabase } from "./supabase";
@@ -42,3 +44,7 @@ export const writeAssignment = (req: WritingRequest) => call("write-assignment",
 
 /** Teacher: AI-drafted exam questions with their answer key (the caller authors the exam). The reply is parsed, never trusted. */
 export const generateExamQuestions = (req: ExamGenRequest) => call("generate-exam", req as Record<string, unknown>, ExamGenResultSchema);
+
+/** AI assistant chat (modes + opt-in memory). `history` = last 20 turns before `message`. */
+export const askAssistant = (req: { mode: AgentMode; message: string; history: { role: "user" | "assistant"; content: string }[]; documentId?: string; language?: string }) =>
+  call("assistant", req, assistantReplySchema);

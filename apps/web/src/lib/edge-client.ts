@@ -1,7 +1,9 @@
 "use client";
 
 import { ExamGenResultSchema, type ExamGenRequest, CvFeedbackResultSchema, CvDescribeResultSchema, type CvDescribeRequest, DocumentDraftSchema, InterviewQuestionsResultSchema, InterviewScoreResultSchema, SlidesDraftSchema, type CvLanguage, type InterviewLevel, type WritingRequest } from "@unimate/core";
+import type { AgentMode } from "@unimate/core";
 import { z } from "zod";
+import { assistantReplySchema } from "./assistant";
 import { callEdge, askResultSchema, flashcardsResultSchema, processResponseSchema, importResourceResponseSchema, resourceUrlResponseSchema, quizResultSchema, summaryResultSchema, type EdgeResult } from "./edge";
 import { getBrowserClient } from "./supabase/browser";
 import { BackendNotConfiguredError, getSupabaseEnv } from "./supabase/env";
@@ -43,3 +45,7 @@ export const writeAssignment = (req: WritingRequest) => call("write-assignment",
 export const generateExamQuestions = (req: ExamGenRequest) => call("generate-exam", req as Record<string, unknown>, ExamGenResultSchema);
 /** AI "write description" for one CV field (same function as mobile). Context is non-PII only. */
 export const cvDescribe = (req: CvDescribeRequest) => call("cv-describe", req as Record<string, unknown>, CvDescribeResultSchema);
+
+/** AI assistant chat (modes + opt-in memory). `history` = last 20 turns before `message`. */
+export const askAssistant = (req: { mode: AgentMode; message: string; history: { role: "user" | "assistant"; content: string }[]; documentId?: string; language?: string }) =>
+  call("assistant", req, assistantReplySchema);

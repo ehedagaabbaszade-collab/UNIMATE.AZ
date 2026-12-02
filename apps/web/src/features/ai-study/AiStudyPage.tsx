@@ -141,6 +141,7 @@ export function AiStudyPage() {
     { icon: "summary", title: t("mobile.aiStudy.sugSummary"), hint: t("mobile.aiStudy.sugSummaryHint"), run: () => void summarise() },
     { icon: "quiz", title: t("mobile.aiStudy.sugQuiz"), hint: t("mobile.aiStudy.sugQuizHint"), run: openDoc },
     { icon: "flashcard", title: t("mobile.aiStudy.sugCards"), hint: t("mobile.aiStudy.sugCardsHint"), run: openDoc },
+    { icon: "sparkles", title: t("assistant.title"), hint: t("assistant.cardHint"), run: () => router.push(doc ? `/assistant?doc=${doc.id}&title=${encodeURIComponent(doc.title)}` : "/assistant") },
     { icon: "study-plan", title: t("mobile.aiStudy.sugWriting"), hint: t("mobile.aiStudy.sugWritingHint"), run: () => router.push("/writing") },
   ];
   const canSend = !!doc && question.trim().length > 0 && !busy;

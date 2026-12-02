@@ -5,6 +5,7 @@ export * from "./ai/provider";
 export * from "./ai/config";
 export * from "./ai/citations";
 export * from "./ai/fence";
+export * from "./ai/agents";
 export * from "./billing/entitlements";
 export * from "./planner/gpa";
 export * from "./validation/upload";

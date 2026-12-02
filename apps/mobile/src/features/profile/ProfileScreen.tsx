@@ -226,6 +226,7 @@ export function ProfileScreen() {
         <ListRow icon="wallet" title={t("mobile.profile.financeRow")} onPress={() => router.push("/budget")} />
         {mode === "teacher" ? null : <ListRow icon="settings" title={t("nav.settings")} onPress={() => router.navigate("/more")} />}
         <ListRow icon="xp" title={t("gamification.levelProgress")} trailing={info.data?.level ? t("gamification.level", { n: info.data.level }) : undefined} onPress={() => router.push("/gamification")} />
+        <ListRow icon="sparkles" title={t("assistant.memory.title")} subtitle={t("assistant.memory.row")} onPress={() => router.push("/ai-memory")} />
         <ListRow icon="locked" title={t("mobile.profile.privacyRow")} onPress={() => router.push("/privacy")} />
       </ListGroup>
 

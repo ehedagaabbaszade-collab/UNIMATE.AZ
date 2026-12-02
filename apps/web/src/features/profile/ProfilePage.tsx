@@ -155,6 +155,7 @@ export function ProfilePage() {
           <span>{t("gamification.levelProgress")}</span>
           {info.data?.level ? <span>{t("gamification.level", { n: info.data.level })}</span> : null}
         </Link>
+        <Link className="list-item" href="/profile/ai-memory">{t("assistant.memory.title")}</Link>
         <Link className="list-item" href="/profile/privacy">{t("mobile.profile.privacyRow")}</Link>
       </div>
       <div className="stack">

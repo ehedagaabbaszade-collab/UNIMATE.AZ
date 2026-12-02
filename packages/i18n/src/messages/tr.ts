@@ -2215,5 +2215,19 @@ export const tr = {
     moveDown: "Aşağı",
   },
   cvWeb: cvWebTr,
+  assistant: {
+    title: "AI asistan", subtitle: "Sorunu yaz, modu seç ve yanıt al", cardHint: "Ders, sınav, yazı ve kariyer için yardım",
+    modes: { general: "Genel", tutor: "Özel öğretmen", exam_coach: "Sınav koçu", writing: "Yazı", career: "Kariyer", planner: "Planlayıcı" },
+    placeholder: "Mesajını yaz…", send: "Gönder", thinking: "Düşünüyor…", empty: "Bir mod seç ve sohbete başla. Sohbet yalnızca bu cihazda saklanır.", clear: "Sohbeti sil",
+    notConfigured: "AI henüz bağlı değil. Hiçbir şey üretilmedi ve limitinden düşülmedi.", plans: "Planlara bak", memorySaved: "Hatırlandı: {text}", undo: "Geri al", undone: "Hafıza notu silindi",
+    withDoc: "Belge: {title}", noDoc: "Belgesiz",
+    memory: {
+      title: "AI hafızası", row: "Hatırlananları yönet", heading: "AI hafızası", intro: "Hafıza açıkken asistan sohbetlerden önemli bilgileri (dersler, program, hedefler, öğrenme stili) hatırlar ve sonraki yanıtlarda kullanır. Varsayılan olarak kapalıdır ve yalnızca onayınla çalışır. İstediğin zaman kapatabilir veya silebilirsin.", toggle: "Asistan hakkımda bilgi hatırlasın", offNote: "Hafıza kapalı: aşağıdaki notlar yanıtlarda kullanılmaz.",
+      categories: { courses: "Dersler", schedule: "Program", goals: "Hedefler", learning_style: "Öğrenme stili", other: "Diğer" },
+      empty: "Henüz hatırlanan bir şey yok.", add: "Ekle", addPlaceholder: "Yeni not (en fazla 500 karakter)", category: "Kategori", edit: "Düzenle", delete: "Sil",
+      clearCategory: "Kategoriyi temizle", clearAll: "Hepsini sil", confirmTitle: "Silinsin mi?", confirmBody: "Bu işlem geri alınamaz.",
+      turnedOn: "Hafıza açıldı", turnedOff: "Hafıza kapatıldı", saved: "Kaydedildi", deleted: "Silindi", limit: "Hafıza sınırına (100) ulaştın.",
+    },
+  },
   admin: adminTr,
 } satisfies Messages;

@@ -156,7 +156,7 @@ describe("analytics aggregates", () => {
     const q = (await raw("insert into public.quizzes (user_id, title) values ($1, 'Q') returning id", [A]))[0]!.id;
     await raw("insert into public.attempts (quiz_id, user_id, score, max_score, completed_at) values ($1, $2, 1, 2, now())", [q, A]);
     await raw("insert into public.xp_events (user_id, kind, points, source_key) values ($1, 'review_completed', 5, 'k1@today')", [A]);
-    await raw("insert into public.study_sessions (user_id, started_at, ended_at, duration_seconds) values ($1, now() - interval '1 hour', now(), 1800)", [A]);
+    await raw("insert into public.study_sessions (user_id, started_at, ended_at, duration_seconds) values ($1, now() - interval '1 second', now(), 1800)", [A]);
     const r = await run(ADMIN, "select * from public.admin_learning_metrics(3)");
     expect(r.rows).toHaveLength(3);
     expect(Object.keys(r.rows[0]!).sort()).toEqual(["day", "documents_uploaded", "flashcards_reviewed", "quizzes_taken", "study_minutes"]);

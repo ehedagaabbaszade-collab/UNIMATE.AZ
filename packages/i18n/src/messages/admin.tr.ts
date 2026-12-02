@@ -5,6 +5,7 @@ import type { AdminMessages } from "./admin.types";
 export const adminTr = {
   ...admin2Tr,
   title: "Yönetim",
+  mfa: { enrollTitle: "İki adımlı doğrulamayı kurun", enrollBody: "Personel hesapları bir kimlik doğrulayıcı uygulaması kullanmalıdır. Devam etmek için şimdi kurun." },
   universities: {
     title: "Üniversite doğrulama",
     subtitle: "Öğrencilerin seçtiği üniversiteleri onaylayın. Onaya kadar öğrenci üniversite topluluklarına katılamaz ve yalnızca üniversiteye özel içeriği göremez.",

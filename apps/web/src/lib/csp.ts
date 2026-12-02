@@ -1,5 +1,5 @@
 /** Per-request Content-Security-Policy (nonce + strict-dynamic). Built in src/proxy.ts; Next adds the nonce to its own scripts. */
-export function buildCsp({ nonce, dev, supabaseUrl, ocrCdn }: { nonce: string; dev: boolean; supabaseUrl?: string; ocrCdn?: boolean }): string {
+export function buildCsp({ nonce, dev, supabaseUrl, ocr }: { nonce: string; dev: boolean; supabaseUrl?: string; ocr?: boolean }): string {
   let sb = "https://*.supabase.co";
   let sbWs = "wss://*.supabase.co";
   try {
@@ -9,17 +9,15 @@ export function buildCsp({ nonce, dev, supabaseUrl, ocrCdn }: { nonce: string; d
   } catch {
     // unset/invalid URL: keep the wildcard fallback
   }
-  // tesseract.js (worker, wasm core, traineddata) loads from jsdelivr by default; its blob worker inherits script-src.
-  const cdn = ocrCdn ? " https://cdn.jsdelivr.net" : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${cdn}${ocrCdn ? " 'wasm-unsafe-eval'" : ""}${dev ? " 'unsafe-eval'" : ""}`,
-    `worker-src 'self' blob:${cdn}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${ocr ? " 'wasm-unsafe-eval'" : ""}${dev ? " 'unsafe-eval'" : ""}`,
+    `worker-src 'self'`,
     "style-src 'self' 'unsafe-inline'", // shortcut: Next/React inline style attributes; tighten with style nonces later
     "font-src 'self' data:",
     `img-src 'self' data: blob: ${sb}`,
     "media-src 'self' blob:",
-    `connect-src 'self' ${sb} ${sbWs}${cdn}${dev ? " ws://localhost:* http://localhost:*" : ""}`,
+    `connect-src 'self' ${sb} ${sbWs}${dev ? " ws://localhost:* http://localhost:*" : ""}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",

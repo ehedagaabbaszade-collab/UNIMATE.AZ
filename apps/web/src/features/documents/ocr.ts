@@ -41,6 +41,9 @@ export async function runOcr(opts: {
   return { pages: assemblePages(out), ocrd: run.length, skipped };
 }
 
+/** Same-origin assets (scripts/copy-ocr-assets.mjs + public/ocr/lang); no CDN so the strict CSP holds. */
+const OCR_PATHS = { workerPath: "/ocr/worker.min.js", corePath: "/ocr/core", langPath: "/ocr/lang", workerBlobURL: false };
+
 type TesseractWorker = { recognize(img: Blob): Promise<{ data: { text: string } }>; terminate(): Promise<unknown> };
 
 /** Real engines (tesseract.js Web Worker + pdf.js canvas). Not unit-tested: needs a browser and ~MBs of traineddata. */
@@ -49,7 +52,7 @@ export async function ocrWithBrowser(opts: { file: File; locale: string; signal?
   let worker: TesseractWorker | undefined; // created on first use: text PDFs never download traineddata
   try {
     const recognize = async (img: Blob) => {
-      worker ??= (await createWorker(ocrLangString(opts.locale))) as TesseractWorker;
+      worker ??= (await createWorker(ocrLangString(opts.locale), 1, OCR_PATHS)) as TesseractWorker;
       return (await worker.recognize(img)).data.text;
     };
     if (opts.file.type !== "application/pdf") {

@@ -3,6 +3,7 @@ import { admin2En } from "./admin2.en";
 export const adminEn = {
   ...admin2En,
   title: "Administration",
+  mfa: { enrollTitle: "Set up two-factor authentication", enrollBody: "Staff accounts must use an authenticator app. Set it up now to continue." },
   universities: {
     title: "University verification",
     subtitle: "Approve students' claimed universities. Until approved, a student cannot join university communities or see university-only content.",

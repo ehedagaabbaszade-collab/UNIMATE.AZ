@@ -5,6 +5,7 @@ import type { AdminMessages } from "./admin.types";
 export const adminAz = {
   ...admin2Az,
   title: "İdarəetmə",
+  mfa: { enrollTitle: "İki mərhələli doğrulamanı qurun", enrollBody: "İşçi hesabları autentifikator tətbiqindən istifadə etməlidir. Davam etmək üçün indi qurun." },
   universities: {
     title: "Universitet təsdiqi",
     subtitle: "Tələbələrin seçdiyi universiteti təsdiqləyin. Təsdiqə qədər tələbə universitet icmalarına qoşula və yalnız universitetə aid məzmunu görə bilməz.",

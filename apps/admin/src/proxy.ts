@@ -1,7 +1,8 @@
 import { buildCsp } from "./lib/csp";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
-import { decide, isPublicPath, toRole } from "./lib/guard";
+import { decide, isPublicPath, isStaff, toRole } from "./lib/guard";
+import { isMfaPath, staffMfaRoute } from "./lib/mfa";
 import { getSupabaseEnv } from "./lib/supabase/env";
 
 /**
@@ -49,7 +50,7 @@ async function handle(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
-  const decision = decide(!!userId, role, pathname);
+  const decision = isMfaPath(pathname) && !userId ? { kind: "sign-in" as const } : decide(!!userId, role, pathname);
   if (decision.kind === "sign-in") {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";
@@ -62,6 +63,23 @@ async function handle(request: NextRequest) {
     url.pathname = "/access-denied";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+  if (decision.kind === "allow" && isStaff(role) && !isPublicPath(pathname)) {
+    // Staff must hold a verified TOTP factor and be aal2. Any error fails closed to the challenge page.
+    let route: ReturnType<typeof staffMfaRoute>;
+    try {
+      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      route = staffMfaRoute(error ? null : data);
+    } catch {
+      route = "challenge";
+    }
+    if (route !== "app") {
+      const url = request.nextUrl.clone();
+      url.pathname = route === "enroll" ? "/mfa/enroll" : "/mfa";
+      url.search = "";
+      if (pathname !== "/") url.searchParams.set("next", pathname);
+      return NextResponse.redirect(url);
+    }
   }
   return response;
 }

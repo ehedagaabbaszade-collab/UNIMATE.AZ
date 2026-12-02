@@ -53,7 +53,7 @@ export const navFor = (role: AppRole | null | undefined): NavItem[] => NAV.filte
 const matches = (pathname: string, prefix: string) => (prefix === "/" ? pathname === "/" : pathname === prefix || pathname.startsWith(`${prefix}/`));
 
 /** Public pages: sign-in and the access-denied page (which itself shows no data). */
-export const PUBLIC_PATHS = ["/sign-in", "/access-denied"] as const;
+export const PUBLIC_PATHS = ["/sign-in", "/access-denied", "/mfa"] as const;
 export const isPublicPath = (pathname: string) => PUBLIC_PATHS.some((p) => matches(pathname, p));
 
 /** Lowest role needed for a path; unknown paths default to admin (deny-by-default for new routes). */

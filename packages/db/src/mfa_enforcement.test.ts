@@ -35,6 +35,15 @@ describe("MFA enforced in the database", () => {
     expect((await asService(db, (tx) => tx.query("select id from public.profiles where id = $1", [A]))).rows).toHaveLength(1);
   });
 
+  it("storage.objects and SQL definer helpers are gated at aal1", async () => {
+    await db.query("insert into storage.objects (bucket_id, name, owner) values ('avatars', $1, $2)", [`${A}/m.jpg`, A]);
+    const sel = `select name from storage.objects where name = '${A}/m.jpg'`;
+    expect((await q(A, "aal1", sel)).rows).toHaveLength(0);
+    expect((await q(A, "aal2", sel)).rows).toHaveLength(1);
+    expect((await q(A, "aal1", "select public.my_plan() as p")).rows[0]?.p).toBeNull();
+    expect((await q(A, "aal1", "select public.export_my_profile()")).rows[0]?.export_my_profile ?? null).toBeNull();
+  });
+
   it("guard: every RLS public table has mfa_required; every plpgsql definer RPC using auth.uid() checks mfa_ok", async () => {
     const t = await db.query<{ n: string }>(`select c.relname as n from pg_class c join pg_namespace s on s.oid = c.relnamespace
       where s.nspname = 'public' and c.relkind in ('r','p') and c.relrowsecurity

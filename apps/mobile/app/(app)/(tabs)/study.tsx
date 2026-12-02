@@ -1,11 +1,13 @@
-import { TabInsetContext } from "../../../src/components/Glass";
+import { Platform } from "react-native";
+import { TabInsetContext, useTabBarClearance } from "../../../src/components/Glass";
 import { DocumentsScreen } from "../../../src/features/documents/DocumentsScreen";
 
-/** The tab bar is hidden here (the composer replaces it), so no tab-bar clearance; the composer handles the bottom inset. */
+/** Root tab: the tab bar stays visible. iOS: the bar floats over content, so Screen pads by the clearance. Android: the native content area already ends above the bar. */
 export default function Study() {
+  const clearance = useTabBarClearance();
   return (
-    <TabInsetContext.Provider value={0}>
-      <DocumentsScreen />
+    <TabInsetContext.Provider value={Platform.OS === "ios" ? clearance : 0}>
+      <DocumentsScreen root />
     </TabInsetContext.Provider>
   );
 }

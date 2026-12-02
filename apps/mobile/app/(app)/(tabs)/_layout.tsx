@@ -1,5 +1,4 @@
 import { useT } from "@unimate/i18n/react";
-import { usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { TabInsetContext, useNativeTabsLook, useTabBarClearance } from "../../../src/components/Glass";
 import { FIXED_TABS, MODULES, tabRouteOf } from "../../../src/lib/registry";
@@ -36,14 +35,10 @@ export default function TabsLayout() {
   const t = useT();
   const clearance = useTabBarClearance();
   const fixed = FIXED_TABS.flatMap((id) => MODULES.find((m) => m.id === id) ?? []);
-  // AI Study replaces the tab bar with its own Safari-style composer, so the system bar is hidden there.
-  const onStudy = usePathname() === "/study";
   const look = useNativeTabsLook();
-  // Constant on purpose: changing it on /study re-rendered every mounted tab exactly when the bar hides (the visible hitch).
-  // AI Study provides its own inset (app/(app)/(tabs)/study.tsx).
   return (
     <TabInsetContext.Provider value={clearance}>
-      <NativeTabs hidden={onStudy} minimizeBehavior="onScrollDown" {...look}>
+      <NativeTabs minimizeBehavior="onScrollDown" {...look}>
         {fixed.map((m) => (
           <NativeTabs.Trigger key={m.id} name={tabRouteOf(m)}>
             <NativeTabs.Trigger.Label>{t(m.labelKey)}</NativeTabs.Trigger.Label>

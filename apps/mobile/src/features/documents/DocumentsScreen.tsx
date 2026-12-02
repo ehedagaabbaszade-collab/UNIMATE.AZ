@@ -37,7 +37,8 @@ interface Bubble {
 }
 
 /** AI Study is a chat first: pick a document as context, ask, or jump to summary / quiz / cards / independent work. */
-export function DocumentsScreen() {
+/** `root`: the AI Study tab (tab bar visible): the composer rests just above the tab inset and has no back button. */
+export function DocumentsScreen({ root = false }: { root?: boolean }) {
   const { t, date, locale } = useI18n();
   const router = useRouter();
   const { theme } = useTheme();
@@ -152,7 +153,7 @@ export function DocumentsScreen() {
   // The composer is the bottom bar (the tab bar is hidden on this tab). Resting: `rest` pt above the screen bottom.
   // Keyboard open: lifted so its bottom edge sits KB_GAP pt above the keyboard top on any phone (kb = reported height).
   const { bottom } = useSafeAreaInsets();
-  const rest = Math.max(bottom - 4, 12);
+  const rest = root ? 12 : Math.max(bottom - 4, 12);
   const reduce = useReducedMotion();
   const ms = reduce ? 0 : 240;
   const kb = useSharedValue(0); // keyboard height (0 = closed)
@@ -202,7 +203,7 @@ export function DocumentsScreen() {
     };
   }, []);
   // Bottom space lives inside the scroll content, so the list runs edge to edge and shows through the glass composer.
-  const listPad = COMPOSER_H + 16 + (kbOpen > 0 ? kbOpen + KB_GAP : rest);
+  const listPad = COMPOSER_H + 16 + (kbOpen > 0 ? kbOpen + KB_GAP : Math.max(rest, 12));
   const sideStyle = useAnimatedStyle(() => ({ width: interpolate(focus.value, [0, 1], [COMPOSER_H + spacing.sm, 0]), opacity: interpolate(focus.value, [0, 1], [1, 0]) }));
   const closeStyle = useAnimatedStyle(() => ({ width: interpolate(focus.value, [0, 1], [0, COMPOSER_H + spacing.sm]), opacity: focus.value }));
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -302,13 +303,15 @@ export function DocumentsScreen() {
             </View>
           ) : null}
           <View style={{ flexDirection: "row", alignItems: "center", width: "100%", maxWidth: CONTENT_MAX }}>
-            <Animated.View style={[{ overflow: "hidden", paddingRight: spacing.sm }, sideStyle]}>
-              <GlassSurface radius={COMPOSER_H / 2} style={glassBtn}>
-                <PressableScale accessibilityRole="button" accessibilityLabel={t("common.back")} style={glassBtn} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))}>
-                  <Icon name="chevron-left" color={theme.text} />
-                </PressableScale>
-              </GlassSurface>
-            </Animated.View>
+            {root ? null : (
+              <Animated.View style={[{ overflow: "hidden", paddingRight: spacing.sm }, sideStyle]}>
+                <GlassSurface radius={COMPOSER_H / 2} style={glassBtn}>
+                  <PressableScale accessibilityRole="button" accessibilityLabel={t("common.back")} style={glassBtn} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))}>
+                    <Icon name="chevron-left" color={theme.text} />
+                  </PressableScale>
+                </GlassSurface>
+              </Animated.View>
+            )}
             <GlassSurface radius={COMPOSER_H / 2} style={{ flex: 1, height: COMPOSER_H, flexDirection: "row", alignItems: "center", paddingLeft: spacing.lg, paddingRight: 8, gap: 10 }}>
               <Icon name="sparkles" size={20} color={theme.textMuted} />
               <TextInput

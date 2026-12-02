@@ -159,6 +159,7 @@ export function errorResponse(req: Request, e: unknown): Response {
       e.code === "not_found" ? 404 :
       e.code === "quota_exceeded" || e.code === "budget_exceeded" || e.code === "rate_limited" ? 429 :
       e.code === "ai_not_configured" ? 503 :
+      e.code === "payload_too_large" ? 413 :
       e.code === "duplicate_request" ? 409 :
       e.code === "provider_error" || e.code === "ai_ledger_error" ? 502 :
       e.code === "not_ready" || e.code === "not_uploaded" ? 409 :
@@ -174,9 +175,25 @@ export function errorResponse(req: Request, e: unknown): Response {
   return json(req, 500, { error: "internal_error" });
 }
 
+const MAX_BODY_BYTES = 3 * 1024 * 1024; // largest legit body: 40 OCR pages x 10k chars (~1.6 MB worst case UTF-8)
+
 export async function readBody(req: Request): Promise<Record<string, unknown>> {
+  const tooLarge = () => new PipelineError("payload_too_large", "Request body too large", false);
+  if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES) throw tooLarge();
+  // Stream with a running total: content-length may be absent or forged.
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = req.body?.getReader();
+  for (let r = await reader?.read(); r && !r.done; r = await reader!.read()) {
+    total += r.value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader!.cancel().catch(() => {});
+      throw tooLarge();
+    }
+    chunks.push(r.value);
+  }
   try {
-    const b = await req.json();
+    const b = JSON.parse(await new Blob(chunks).text());
     if (b && typeof b === "object" && !Array.isArray(b)) return b as Record<string, unknown>;
   } catch {
     /* fallthrough */

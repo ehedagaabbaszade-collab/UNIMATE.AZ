@@ -1,6 +1,6 @@
-import type { AiProvider, EmbedRequest, EmbedResult, GenerateRequest, GenerateResult } from "@unimate/core";
+import { ProviderNotConfiguredError, type AiProvider, type EmbedRequest, type EmbedResult, type GenerateRequest, type GenerateResult, type TranscribeResult } from "@unimate/core";
 import { PipelineError } from "../errors";
-import { postJson, type FetchFn } from "./http";
+import { postJson, ProviderHttpError, type FetchFn } from "./http";
 
 export interface OpenAiCompatOptions {
   apiKey: string;
@@ -22,9 +22,14 @@ export interface OpenAiCompatOptions {
    * ignore both. Any `<think>` block that still arrives is stripped from the answer.
    */
   disableThinking?: boolean;
+  /** Speech-to-text model for /audio/transcriptions (AI_ASR_MODEL). Unset: transcribe() throws ProviderNotConfiguredError. */
+  asrModel?: string;
   /** openai: sent as `dimensions`. nvidia: the length vectors are sliced to (the DB column size). */
   embedDimensions?: number;
 }
+
+/** ASR cap, below the edge function wall clock so the provider error surfaces before the isolate is killed. */
+const ASR_TIMEOUT_MS = 140_000;
 
 /** First `n` components, L2-renormalised. Throws on a vector shorter than `n`, or zero / non-finite. */
 export function sliceNormalize(v: number[], n: number): number[] {
@@ -73,6 +78,30 @@ export class OpenAiCompatProvider implements AiProvider {
     const text = typeof raw === "string" && nt ? raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim() : raw;
     if (typeof text !== "string") throw new PipelineError("provider_bad_response", `${this.name} response had no message content`, true, true);
     return { text, model: typeof j.model === "string" ? j.model : req.model, usage: usageOf(j?.usage?.prompt_tokens, j?.usage?.completion_tokens) };
+  }
+
+  async transcribe(audio: Uint8Array, mime: string, language: string): Promise<TranscribeResult> {
+    if (!this.o.asrModel) throw new ProviderNotConfiguredError(`${this.name}:asr`);
+    const form = new FormData();
+    form.append("file", new Blob([audio as BlobPart], { type: mime }), `lecture.${mime.split("/")[1]?.replace("mpeg", "mp3") ?? "m4a"}`);
+    form.append("model", this.o.asrModel);
+    form.append("language", language);
+    form.append("response_format", "verbose_json");
+    let res: Response;
+    try {
+      // No content-type header: fetch sets the multipart boundary itself.
+      res = await this.fetchFn(`${this.base}/audio/transcriptions`, { method: "POST", headers: this.auth(), body: form, signal: AbortSignal.timeout(Math.min(this.o.timeoutMs ?? ASR_TIMEOUT_MS, ASR_TIMEOUT_MS)) });
+    } catch (e) {
+      const timeout = (e as Error).name === "TimeoutError" || (e as Error).name === "AbortError";
+      throw new PipelineError(timeout ? "provider_timeout" : "provider_network", `${this.name} transcription ${timeout ? "timed out" : "failed"}`, true, timeout);
+    }
+    if (!res.ok) throw new ProviderHttpError(this.name, res.status, "");
+    const j = await res.json().catch(() => null);
+    if (typeof j?.text !== "string") throw new PipelineError("provider_bad_response", `${this.name} transcription response had no text`, true, true);
+    const segments = Array.isArray(j.segments)
+      ? j.segments.filter((x: { start?: unknown; end?: unknown; text?: unknown }) => Number.isFinite(x?.start) && Number.isFinite(x?.end) && typeof x?.text === "string").map((x: { start: number; end: number; text: string }) => ({ start: x.start, end: x.end, text: x.text.trim() }))
+      : undefined;
+    return { text: j.text, ...(segments?.length ? { segments } : {}) };
   }
 
   async embed(req: EmbedRequest): Promise<EmbedResult> {

@@ -40,6 +40,10 @@ export async function consumeQuota(repo: Repository, userId: string, plan: PlanI
     kind = "ai_message";
     period = dayStart(now);
     limit = PLANS[plan].aiMessagesPerDay;
+  } else if (action.type === "transcribe") {
+    kind = "transcribe";
+    period = dayStart(now);
+    limit = PLANS[plan].transcriptionsPerDay;
   } else if (action.type === "upload_doc") {
     kind = "upload_doc";
     period = monthStart(now);
@@ -53,7 +57,7 @@ export async function consumeQuota(repo: Repository, userId: string, plan: PlanI
     const r = checkQuota(plan, usage, action);
     if (!r.allowed) return deny(r);
     // Counters moved (e.g. released) between the two statements: report a generic denial.
-    throw new QuotaExceededError(kind === "ai_message" ? "ai_messages_exceeded" : "docs_exceeded", "Quota exceeded", limit);
+    throw new QuotaExceededError(kind === "ai_message" ? "ai_messages_exceeded" : kind === "transcribe" ? "transcriptions_exceeded" : "docs_exceeded", "Quota exceeded", limit);
   }
   let released = false;
   return {

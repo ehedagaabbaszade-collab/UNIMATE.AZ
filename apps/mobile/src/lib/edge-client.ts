@@ -2,7 +2,7 @@ import { DocumentDraftSchema, ExamGenResultSchema, SlidesDraftSchema, type ExamG
 import type { AgentMode } from "@unimate/core";
 import { z } from "zod";
 import { assistantReplySchema } from "./assistant";
-import { askResultSchema, callEdge, flashcardsResultSchema, processResponseSchema, importResourceResponseSchema, resourceUrlResponseSchema, quizResultSchema, summaryResultSchema, type EdgeResult } from "./edge";
+import { askResultSchema, callEdge, flashcardsResultSchema, processResponseSchema, transcribeResponseSchema, importResourceResponseSchema, resourceUrlResponseSchema, quizResultSchema, summaryResultSchema, type EdgeResult } from "./edge";
 import { getSupabaseEnv } from "./env";
 import { requireSupabase } from "./supabase";
 
@@ -19,7 +19,9 @@ function deps() {
 const call = <S extends z.ZodType>(name: Parameters<typeof callEdge>[1], body: Record<string, unknown>, schema: S): Promise<EdgeResult<z.infer<S>>> =>
   callEdge(deps(), name, body, schema);
 
-export const processDocument = (documentId: string) => call("process-document", { documentId }, processResponseSchema);
+export const processDocument = (documentId: string, ocrPages?: { page: number; text: string }[]) =>
+  call("process-document", { documentId, ...(ocrPages?.length ? { ocrPages } : {}) }, processResponseSchema);
+export const transcribeLecture = (path: string, mime: string, language: string) => call("transcribe-lecture", { path, mime, language }, transcribeResponseSchema);
 export const askDocument = (documentId: string, question: string, conversationId?: string) =>
   call("ask-document", { documentId, question, ...(conversationId ? { conversationId } : {}) }, askResultSchema);
 export const generateSummary = (documentId: string, kind: "short" | "detailed" | "exam", language?: string) =>

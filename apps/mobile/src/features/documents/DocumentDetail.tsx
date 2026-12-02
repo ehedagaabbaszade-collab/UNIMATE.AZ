@@ -290,7 +290,7 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
           </View>
           <OriginalFile d={d} />
           {d.status === "failed" ? (
-            <ErrorState title={t("documents.failedTitle")} description={d.error ?? undefined} />
+            <ErrorState title={t("documents.failedTitle")} description={d.error && /no extractable text/.test(d.error) ? `${d.error}. ${t("documents.noTextHint")}` : (d.error ?? undefined)} />
           ) : d.status !== "ready" ? (
             <EmptyState title={t("documents.notReadyTitle")} description={`${t("documents.notReadyBody")} ${t("documents.refreshing")}`} />
           ) : (

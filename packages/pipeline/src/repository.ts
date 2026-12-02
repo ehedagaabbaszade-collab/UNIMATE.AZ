@@ -4,7 +4,7 @@ import type { PlanId, PlanUsage } from "@unimate/core";
 export type JobState = "queued" | "running" | "succeeded" | "failed" | "dead";
 export type JobKind = "extract_text" | "chunk" | "embed" | "summarize" | "generate_quiz" | "generate_flashcards";
 export type DocStatus = "pending_upload" | "uploaded" | "processing" | "ready" | "failed";
-export type UsageKind = "ai_message" | "upload_doc";
+export type UsageKind = "ai_message" | "upload_doc" | "transcribe";
 
 export interface Job {
   id: string;

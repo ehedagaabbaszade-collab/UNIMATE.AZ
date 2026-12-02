@@ -18,7 +18,9 @@ import { unwrap, useAsync } from "@/lib/use-async";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { DOC_COLUMNS, isInFlight } from "@/features/documents/DocumentsList";
 import { precheckFile, storagePathFor } from "@/features/documents/upload";
+import { OcrCancelled, ocrWithBrowser, type OcrPage } from "@/features/documents/ocr";
 import { citeUnit } from "@/features/documents/citations";
+import { LectureRecorder } from "./LectureRecorder";
 import { pageLabels } from "./helpers";
 import s from "./AiStudyPage.module.css";
 
@@ -34,6 +36,8 @@ export function AiStudyPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [ocr, setOcr] = useState<{ done: number; total: number } | null>(null);
+  const ocrAbort = useRef<AbortController | null>(null);
   const [messages, setMessages] = useState<Bubble[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [question, setQuestion] = useState("");
@@ -102,13 +106,34 @@ export function AiStudyPage() {
   async function onFile(file: File) {
     setUploadError(null);
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    const check = precheckFile({ name: file.name, size: file.size, mimeType: file.type, head });
+    // Photos are OCR-ed here and only their text is sent: the document store does not accept images.
+    const isPhoto = /^image\/(png|jpeg)$/.test(file.type) && file.size <= 10 * 1024 * 1024;
+    const check = isPhoto
+      ? ({ ok: true, extension: file.type === "image/png" ? "png" : "jpg", mimeType: file.type, title: file.name.replace(/\.[^.]+$/, "").trim().slice(0, 300) || "photo" } as const)
+      : precheckFile({ name: file.name, size: file.size, mimeType: file.type, head });
     if (!check.ok) return setUploadError(t(`documents.upload_errors.${check.error}` as MessageKey));
     if (!(await aiNotice.ask())) return;
     setUploading(true);
     const sb = getBrowserClient();
     const path = storagePathFor(user.id, crypto.randomUUID(), check.extension);
     try {
+      let ocrPages: OcrPage[] = [];
+      if (isPhoto || check.extension === "pdf") {
+        const ac = new AbortController();
+        ocrAbort.current = ac;
+        try {
+          const r = await ocrWithBrowser({ file, locale, signal: ac.signal, onProgress: (done, total) => setOcr({ done, total }) });
+          ocrPages = r.pages;
+          if (r.ocrd > 0) toast(r.skipped > 0 ? t("documents.ocrCapped", { n: r.ocrd, skipped: r.skipped }) : t("documents.ocrDone", { n: r.ocrd }), r.skipped > 0 ? "info" : "success");
+        } catch (e) {
+          if (e instanceof OcrCancelled) return void toast(t("documents.ocrCancelled"), "info");
+          throw e;
+        } finally {
+          setOcr(null);
+          ocrAbort.current = null;
+        }
+        if (isPhoto && ocrPages.length === 0) throw new Error(t("documents.ocrNone"));
+      }
       const ins = await sb.from("documents").insert({ user_id: user.id, title: check.title, original_filename: file.name, storage_path: path, mime_type: check.mimeType, size_bytes: file.size, idempotency_key: crypto.randomUUID(), local_original: true }).select("id").single<{ id: string }>();
       if (ins.error) throw new Error(ins.error.message);
       try {
@@ -117,7 +142,7 @@ export function AiStudyPage() {
         await sb.from("documents").delete().eq("id", ins.data.id);
         throw e instanceof LocalFilesUnsupportedError ? new Error(t("documents.localUnsupported")) : e;
       }
-      const up = await sb.storage.from("documents").upload(path, file, { contentType: check.mimeType, upsert: false });
+      const up = isPhoto ? { error: null } : await sb.storage.from("documents").upload(path, file, { contentType: check.mimeType, upsert: false });
       if (up.error) {
         await sb.from("documents").delete().eq("id", ins.data.id);
         await removeLocal(user.id, ins.data.id).catch(() => {});
@@ -125,7 +150,7 @@ export function AiStudyPage() {
       }
       const upd = await sb.from("documents").update({ status: "uploaded" }).eq("id", ins.data.id);
       if (upd.error) throw new Error(upd.error.message);
-      const proc = await processDocument(ins.data.id);
+      const proc = await processDocument(ins.data.id, ocrPages);
       if (proc.ok) toast(t("documents.uploaded"), "success");
       else toast(t("documents.processStartFailed", { reason: t(edgeErrorMessageKey(proc.error), { message: proc.error.message ?? "" }) }), "error");
       docs.reload();
@@ -170,6 +195,7 @@ export function AiStudyPage() {
           <Link href="/documents" className={s.pill}>
             {t("mobile.aiStudy.myDocs")}
           </Link>
+          <LectureRecorder onDone={docs.reload} />
         </div>
         {pickerOpen ? (
           <ul className={s.picker} role="listbox" aria-label={t("mobile.aiStudy.pickerTitle")}>
@@ -227,6 +253,14 @@ export function AiStudyPage() {
           ) : null}
         </div>
         {edgeError ? <EdgeNotice error={edgeError} /> : null}
+        {ocr ? (
+          <p role="status">
+            {t("documents.ocrRunning", { done: ocr.done, total: ocr.total })}{" "}
+            <button type="button" onClick={() => ocrAbort.current?.abort()}>
+              {t("documents.ocrCancel")}
+            </button>
+          </p>
+        ) : null}
         {uploadError ? (
           <p className="err-box" role="alert">
             {uploadError}
@@ -248,7 +282,7 @@ export function AiStudyPage() {
             className="um-sr-only"
             type="file"
             tabIndex={-1}
-            accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg,image/png,image/jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
             disabled={uploading}
             onChange={(e) => {
               const f = e.target.files?.[0];

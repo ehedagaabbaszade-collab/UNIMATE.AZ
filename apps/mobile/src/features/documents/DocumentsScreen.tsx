@@ -21,6 +21,7 @@ import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { CONTENT_MAX, radii, spacing } from "../../theme/tokens";
 import { useAiNotice } from "./AiNotice";
+import { LectureRecorder } from "./LectureRecorder";
 import { pickDocument, pickImage, uploadDocument, type PickedFile } from "./upload-flow";
 
 const COMPOSER_H = 52;
@@ -50,6 +51,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lectureOpen, setLectureOpen] = useState(false);
   const [messages, setMessages] = useState<Bubble[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [question, setQuestion] = useState("");
@@ -373,6 +375,7 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
                 [
                   ["upload", t("documents.dropTitle"), () => void start(pickDocument)],
                   ["file-image", t("mobile.documents.pickImage"), () => void start(pickImage)],
+                  ["mic", t("lecture.entry"), () => void aiNotice.ask().then((ok) => ok && setLectureOpen(true))],
                   ["notes", t("mobile.aiStudy.pickerTitle"), () => setPickerOpen(true)],
                   ["saved", t("mobile.aiStudy.myDocs"), () => router.push("/documents")],
                 ] as const
@@ -395,6 +398,8 @@ export function DocumentsScreen({ root = false }: { root?: boolean }) {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <LectureRecorder visible={lectureOpen} onClose={() => setLectureOpen(false)} onDone={() => { toast(t("lecture.done"), "success"); docs.reload(); }} />
 
       <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
         <Pressable accessibilityLabel={t("common.close")} onPress={() => setPickerOpen(false)} style={{ flex: 1, backgroundColor: theme.overlay, justifyContent: "flex-end" }}>

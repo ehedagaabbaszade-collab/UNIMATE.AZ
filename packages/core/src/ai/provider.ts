@@ -32,10 +32,22 @@ export interface EmbedResult {
   model: string;
   usage: TokenUsage;
 }
+export interface TranscriptSegment {
+  /** Seconds from the start of the audio. */
+  start: number;
+  end: number;
+  text: string;
+}
+export interface TranscribeResult {
+  text: string;
+  segments?: TranscriptSegment[];
+}
 export interface AiProvider {
   readonly name: string;
   generate(req: GenerateRequest): Promise<GenerateResult>;
   embed(req: EmbedRequest): Promise<EmbedResult>;
+  /** Optional speech-to-text (OpenAI-compatible /audio/transcriptions). Absent or unconfigured: ProviderNotConfiguredError. */
+  transcribe?(audio: Uint8Array, mime: string, language: string): Promise<TranscribeResult>;
 }
 
 export class ProviderNotConfiguredError extends Error {

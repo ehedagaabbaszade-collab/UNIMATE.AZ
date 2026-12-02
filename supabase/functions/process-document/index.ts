@@ -4,7 +4,7 @@
 // POST { documentId }                      (user JWT)  -> 202 { jobId, created }
 // POST { action: "work" } + x-worker-secret (cron)      -> recovers stuck jobs, runs ONE queued job per invocation
 //   (a single job stays well inside the stale-lock window; cron calls again for the next one)
-import { documentJobRunner, submitDocument, TesseractOcrEngine } from "@unimate/pipeline";
+import { documentJobRunner, parseClientOcr, submitDocument, TesseractOcrEngine } from "@unimate/pipeline";
 import { aiConfig, authenticate, preflight, errorResponse, json, ocrLangPath, readBody, repository, safeEqual, storageReader, uuidField } from "../_shared/runtime.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     if (!userId) return json(req, 401, { error: "unauthorized" });
     const documentId = uuidField(body, "documentId");
 
-    const { job, created } = await submitDocument({ repo: repository() }, { documentId, userId });
+    const { job, created } = await submitDocument({ repo: repository() }, { documentId, userId, clientOcr: parseClientOcr(body.ocrPages) });
     if (created) {
       const work = makeRunner().runOnce(new Date(), ["extract_text"]).catch((e) => console.error("job run failed", e instanceof Error ? e.name : "unknown"));
       if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);

@@ -273,7 +273,8 @@ describe("documents bucket and size limits match core validateUpload", () => {
       expect(validateUpload({ name, size: 10, mimeType: mime, headBytes: head }).ok).toBe(true);
       expect(b.allowed_mime_types).toContain(mime);
     }
-    expect(b.allowed_mime_types.length).toBe(samples.length);
+    // + the 5 lecture-audio types allowed for transient transcription staging (20260101006600)
+    expect(b.allowed_mime_types.length).toBe(samples.length + 5);
     expect(validateUpload({ name: "a.txt", size: 10, mimeType: "text/plain", headBytes: PDF }).ok).toBe(false);
     expect(Number(b.file_size_limit)).toBe(Math.max(...Object.values(MAX_BYTES)));
   });

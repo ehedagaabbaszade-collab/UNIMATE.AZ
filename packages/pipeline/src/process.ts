@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { checkQuota, chunkPages, cleanText, validateUpload, type AiProvider, type FileKind, type PlanId } from "@unimate/core";
+import { PLANS, checkQuota, chunkPages, cleanText, validateUpload, type AiProvider, type FileKind, type PlanId } from "@unimate/core";
 import type { GuardedProvider } from "./ai-guard";
 import { EMBEDDING_DIMS, embedAll, type ModelMap } from "./ai";
 import { PipelineError, sanitizeError } from "./errors";
@@ -47,6 +47,30 @@ export interface ProcessResult {
 }
 
 const HEAD_BYTES = 16;
+
+/** Text OCR-ed in the user's browser (scanned PDFs / photos). Page numbers are the source's own, so citations say "s. N". */
+export interface ClientOcrPage {
+  page: number;
+  text: string;
+}
+export const MAX_CLIENT_OCR_PAGES = 40;
+const MAX_OCR_PAGE_CHARS = 10_000;
+export const MAX_CLIENT_OCR_CHARS = 200_000;
+
+/** Trust-boundary parse of client OCR text (body or job payload): drops anything malformed, caps pages and size. */
+export function parseClientOcr(v: unknown): ClientOcrPage[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<number>();
+  const out: ClientOcrPage[] = [];
+  for (const x of v) {
+    const r = x as { page?: unknown; text?: unknown } | null;
+    if (!r || !Number.isInteger(r.page) || (r.page as number) < 1 || (r.page as number) > 10_000 || typeof r.text !== "string" || seen.has(r.page as number)) continue;
+    seen.add(r.page as number);
+    out.push({ page: r.page as number, text: r.text.slice(0, MAX_OCR_PAGE_CHARS) });
+    if (out.length >= MAX_CLIENT_OCR_PAGES) break;
+  }
+  return out;
+}
 const basename = (p: string) => p.split("/").pop() ?? p;
 
 async function extractByKind(
@@ -77,7 +101,7 @@ export async function processDocument(
   deps: ProcessDeps,
   documentId: string,
   /** When set, the final write is fenced on this job still being 'running' and locked by this worker. */
-  fence?: { jobId: string; workerId: string; /** job attempt number: a retry is new spend, so it gets new request ids */ attempt?: number },
+  fence?: { jobId: string; workerId: string; /** job attempt number: a retry is new spend, so it gets new request ids */ attempt?: number; /** browser-side OCR text from the job payload */ clientOcr?: ClientOcrPage[] },
 ): Promise<ProcessResult> {
   const { repo, storage } = deps;
   const now = (deps.now ?? (() => new Date()))();
@@ -89,43 +113,61 @@ export async function processDocument(
   assertStoragePath(doc.storagePath, doc.userId); // before ANY storage call
   await repo.setDocumentStatus(documentId, "processing");
 
-  // 1. validate with server-read size and head bytes
-  const size = await storage.size(doc.storagePath);
-  const head = await storage.readHead(doc.storagePath, HEAD_BYTES);
-  const v = validateUpload({
-    name: doc.originalFilename ?? basename(doc.storagePath),
-    size,
-    mimeType: doc.mimeType,
-    headBytes: head,
-  });
-  if (!v.ok) throw new PipelineError(v.error, v.message, false);
-
-  // 2. extract (zip containers are checked against ARCHIVE_LIMITS before inflating, inside extract*)
-  // 3. plan page cap. Checked from the PDF page count / PPTX slide list BEFORE any text is extracted, and again on the
-  // result (covers DOCX/images). Counters are checked at submit time, so pass zeros.
   const plan: PlanId = await repo.getPlan(doc.userId, now);
   const checkPages = (n: number) => {
     const r = checkQuota(plan, { aiMessagesToday: 0, docsThisMonth: 0 }, { type: "upload_doc", pages: n });
     if (!r.allowed) throw new QuotaExceededError(r.reason, r.message, r.limit);
   };
+  const ocrAllowed = checkQuota(plan, { aiMessagesToday: 0, docsThisMonth: 0 }, { type: "use_feature", feature: "ocr" }).allowed;
+  const clientOcr = ocrAllowed ? (fence?.clientOcr ?? []) : [];
+  // Photos and lecture recordings are never staged as documents: their text arrives pre-extracted from the client.
+  const textOnly = clientOcr.length > 0 && /^(image\/(png|jpeg)|audio\/[a-z0-9.+-]+)$/.test(doc.mimeType);
 
-  let bytes: Uint8Array | null = await storage.read(doc.storagePath);
-  // pdf.js detaches its input; only copy when the PDF bytes are still needed afterwards (page rasterisation for OCR)
-  const extracted = await extractByKind(v.kind, bytes, checkPages, !deps.rasterizePdfPage);
+  let bytes: Uint8Array | null = null;
+  let kind: FileKind | undefined;
+  let extracted: ExtractedPage[];
+  let ocrPages = 0;
+  if (textOnly) {
+    extracted = clientOcr.map((p) => ({ page: p.page, text: p.text, hasText: p.text.trim().length > 0 }));
+    ocrPages = extracted.filter((p) => p.hasText).length;
+  } else {
+    // 1. validate with server-read size and head bytes
+    const size = await storage.size(doc.storagePath);
+    const head = await storage.readHead(doc.storagePath, HEAD_BYTES);
+    const v = validateUpload({
+      name: doc.originalFilename ?? basename(doc.storagePath),
+      size,
+      mimeType: doc.mimeType,
+      headBytes: head,
+    });
+    if (!v.ok) throw new PipelineError(v.error, v.message, false);
+    kind = v.kind;
+    // 2. extract (zip containers are checked against ARCHIVE_LIMITS before inflating, inside extract*)
+    // 3. plan page cap, checked from the PDF page count / PPTX slide list BEFORE text extraction, and again on the result.
+    bytes = await storage.read(doc.storagePath);
+    // pdf.js detaches its input; only copy when the PDF bytes are still needed afterwards (page rasterisation for OCR)
+    extracted = await extractByKind(v.kind, bytes, checkPages, !deps.rasterizePdfPage);
+    // browser OCR fills the scanned pages of a PDF (same page numbers)
+    const byPage = new Map(clientOcr.map((p) => [p.page, p.text]));
+    extracted = extracted.map((p) => {
+      const t = p.hasText ? undefined : byPage.get(p.page);
+      if (t === undefined || t.trim().length === 0) return p;
+      ocrPages++;
+      return { ...p, text: t, hasText: true };
+    });
+  }
   if (extracted.length === 0) throw new PipelineError("no_pages", "Document has no pages", false);
   checkPages(extracted.length);
 
   // 4. OCR fallback for pages without text
   const pages = extracted.map((p) => ({ ...p }));
   const empty = pages.filter((p) => !p.hasText);
-  let ocrPages = 0;
-  if (empty.length > 0) {
-    const ocrAllowed = checkQuota(plan, { aiMessagesToday: 0, docsThisMonth: 0 }, { type: "use_feature", feature: "ocr" }).allowed;
-    const canRaster = v.kind === "png" || v.kind === "jpg" || !!deps.rasterizePdfPage;
+  if (empty.length > 0 && kind) {
+    const canRaster = kind === "png" || kind === "jpg" || !!deps.rasterizePdfPage;
     if (ocrAllowed && deps.ocr && canRaster) {
       for (const p of empty) {
         await beat();
-        const image = v.kind === "png" || v.kind === "jpg" ? bytes! : await deps.rasterizePdfPage!(bytes!, p.page);
+        const image = kind === "png" || kind === "jpg" ? bytes! : await deps.rasterizePdfPage!(bytes!, p.page);
         p.text = await deps.ocr.recognize(image, { languages: OCR_LANGUAGES });
         p.hasText = p.text.trim().length > 0;
         if (p.hasText) ocrPages++;
@@ -136,7 +178,7 @@ export async function processDocument(
   bytes = null; // release the file buffer before chunking/embedding
   const emptyPages = pages.filter((p) => !p.hasText).map((p) => p.page);
   if (emptyPages.length === pages.length) {
-    const why = !checkQuota(plan, { aiMessagesToday: 0, docsThisMonth: 0 }, { type: "use_feature", feature: "ocr" }).allowed
+    const why = !ocrAllowed
       ? "no extractable text and OCR is not included in the plan"
       : !deps.ocr
         ? "no extractable text and no OCR engine is configured"
@@ -219,7 +261,7 @@ export async function sweepStaging(deps: Pick<ProcessDeps, "repo" | "storage">, 
 /** Handlers + terminal-failure hook that wire processDocument into the JobRunner. */
 export function documentJobRunner(deps: ProcessDeps, workerId: string, opts: { staleLockMs?: number } = {}): JobRunner {
   const handler: JobHandler = async (job) => {
-    await processDocument(deps, job.documentId, { jobId: job.id, workerId, attempt: job.attempts });
+    await processDocument(deps, job.documentId, { jobId: job.id, workerId, attempt: job.attempts, clientOcr: parseClientOcr(job.payload.clientOcr) });
     await dropStagingCopy(deps, job.documentId);
   };
   return new JobRunner({
@@ -250,7 +292,7 @@ export function documentJobRunner(deps: ProcessDeps, workerId: string, opts: { s
  */
 export async function submitDocument(
   deps: { repo: Repository; now?: () => Date },
-  input: { documentId: string; userId: string },
+  input: { documentId: string; userId: string; clientOcr?: ClientOcrPage[] },
 ): Promise<{ job: Job; created: boolean }> {
   const now = (deps.now ?? (() => new Date()))();
   const doc = await deps.repo.getDocument(input.documentId);
@@ -271,6 +313,10 @@ export async function submitDocument(
   // The re-uploaded object must be findable by the sweep even if the quota check below rejects the retry.
   if (isRetry) await deps.repo.markCloudCopyRemoved(doc.id, false);
   const plan = await deps.repo.getPlan(input.userId, now);
+  // Browser OCR text is only honoured on plans with the ocr feature (processDocument ignores it otherwise anyway).
+  const clientOcr = PLANS[plan].features.includes("ocr") ? (input.clientOcr ?? []) : [];
+  if (clientOcr.reduce((n, p) => n + p.text.length, 0) > MAX_CLIENT_OCR_CHARS)
+    throw new PipelineError("bad_request", `Scanned text is too long (max ${MAX_CLIENT_OCR_CHARS} characters)`, false);
   const reservation = await consumeQuota(deps.repo, input.userId, plan, { type: "upload_doc", pages: 1 }, now);
   try {
     // Reopen before enqueueing so a worker that claims the new job is never overwritten; never clobber 'processing'.
@@ -280,7 +326,7 @@ export async function submitDocument(
       userId: doc.userId,
       kind: "extract_text",
       idempotencyKey: key,
-      payload: { quotaPeriod: monthStart(now) },
+      payload: { quotaPeriod: monthStart(now), ...(clientOcr.length ? { clientOcr } : {}) },
       runAfter: now,
     });
     if (!job.created) await reservation.release();

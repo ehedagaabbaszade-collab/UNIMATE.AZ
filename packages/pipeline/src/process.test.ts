@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { PipelineError } from "./errors";
 import { MIME, MemoryStorage, baseDeps, buildDocx, buildPdf, buildPptx, putDoc } from "./fixtures";
-import { documentJobRunner, processDocument, submitDocument, sweepStaging } from "./process";
+import { documentJobRunner, parseClientOcr, processDocument, submitDocument, sweepStaging } from "./process";
 import { QuotaExceededError } from "./quota";
 import type { OcrEngine } from "./ocr";
 import { createEnv, ids, type TestEnv } from "./test-utils";
@@ -115,6 +115,43 @@ describe("OCR fallback", () => {
     const r = await run(baseDeps(env, storage, { ocr, rasterizePdfPage: async () => new Uint8Array([1]) }), id);
     expect(ocr.calls).toBe(1);
     expect(r.ocrPages).toBe(1);
+  });
+});
+
+describe("browser OCR text (clientOcr)", () => {
+  const now = new Date("2026-03-01T00:00:00Z");
+  const runJob = async (id: string, uid: string, clientOcr: { page: number; text: string }[]) => {
+    await submitDocument({ repo: env.repo, now: () => now }, { documentId: id, userId: uid, clientOcr });
+    await documentJobRunner(baseDeps(env, storage, { now: () => now }), "w").runOnce(now, ["extract_text"]);
+  };
+  it("scanned PDF: blank pages are filled from browser OCR under their own page numbers", async () => {
+    const id = await putDoc(env, storage, ids.bob, "scan-c.pdf", MIME.pdf, await buildPdf(["Real text", null, null]));
+    await runJob(id, ids.bob, [{ page: 2, text: "İkinci səhifə mətni" }, { page: 9, text: "out of range" }]);
+    expect(await docRow(id)).toMatchObject({ status: "ready", page_count: 3 });
+    const { rows } = await env.db.query<any>("select page_number, content from public.document_pages where document_id = $1 order by page_number", [id]);
+    expect(rows.map((r) => r.page_number)).toEqual([1, 2, 3]);
+    expect(rows[1].content).toBe("İkinci səhifə mətni");
+  });
+  it("photo: never staged, text-only pages become the document", async () => {
+    const id = await putDoc(env, storage, ids.bob, "note.png", MIME.png, new Uint8Array([1]));
+    storage.files.clear();
+    await runJob(id, ids.bob, [{ page: 1, text: "Şəkildən oxunan mətn" }]);
+    expect(await docRow(id)).toMatchObject({ status: "ready", page_count: 1 });
+  });
+  it("drops clientOcr on a plan without ocr; rejects more than 200k characters", async () => {
+    const id = await putDoc(env, storage, ids.bob, "scan-cap.pdf", MIME.pdf, await buildPdf(["Real text"]));
+    const big = Array.from({ length: 21 }, (_, i) => ({ page: i + 1, text: "x".repeat(10_000) }));
+    await expect(submitDocument({ repo: env.repo, now: () => now }, { documentId: id, userId: ids.bob, clientOcr: big })).rejects.toMatchObject({ code: "bad_request" });
+    const free = await putDoc(env, storage, ids.alice, "scan-free.pdf", MIME.pdf, await buildPdf(["Real text"]));
+    const { job } = await submitDocument({ repo: Object.assign(Object.create(env.repo), { getPlan: async () => "FREE" }), now: () => now }, { documentId: free, userId: ids.alice, clientOcr: [{ page: 1, text: "a" }] });
+    expect(job.payload.clientOcr).toBeUndefined();
+  });
+  it("parseClientOcr drops malformed/duplicate entries and caps at 40 pages", () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ page: i + 1, text: "x" }));
+    expect(parseClientOcr(many)).toHaveLength(40);
+    expect(parseClientOcr([{ page: 1, text: "a" }, { page: 1, text: "b" }, { page: 0, text: "c" }, { page: 2, text: 5 }, null])).toEqual([{ page: 1, text: "a" }]);
+    expect(parseClientOcr("nope")).toEqual([]);
+    expect(parseClientOcr([{ page: 10_001, text: "a" }, { page: 10_000, text: "y".repeat(10_001) }])[0]!.text).toHaveLength(10_000);
   });
 });
 

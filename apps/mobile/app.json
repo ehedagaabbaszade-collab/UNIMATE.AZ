@@ -76,7 +76,8 @@
       ],
       "./plugins/with-focus-lock",
       "expo-sharing",
-      "expo-status-bar"
+      "expo-status-bar",
+      ["expo-audio", { "microphonePermission": "UNIMATE mühazirəni yazmaq üçün mikrofondan istifadə edir. Səs yalnız transkripsiya üçün göndərilir və dərhal silinir." }]
     ],
     "experiments": {
       "typedRoutes": false

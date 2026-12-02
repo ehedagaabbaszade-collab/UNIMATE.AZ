@@ -16,6 +16,9 @@ export class NotConfiguredProvider implements AiProvider {
   async embed(_req: EmbedRequest): Promise<EmbedResult> {
     throw new ProviderNotConfiguredError(this.name);
   }
+  async transcribe(): Promise<never> {
+    throw new ProviderNotConfiguredError(this.name);
+  }
 }
 
 /** generate() from one provider, embed() from another (e.g. Anthropic chat + OpenAI-compatible embeddings). */
@@ -83,6 +86,18 @@ export function createProviderFromEnv(env: Env, fetchFn?: FetchFn): AiProvider {
   if (!ek) return chat;
   const eb = nonEmpty(env.EMBED_BASE_URL) ?? baseUrl;
   return new CompositeProvider("openai-compatible", chat, new OpenAiCompatProvider({ apiKey: ek, ...(eb ? { baseUrl: eb } : {}), ...dimOpt, ...common }));
+}
+
+/**
+ * Speech-to-text, separate from chat: AI_ASR_API_KEY, AI_ASR_MODEL, optional AI_ASR_BASE_URL (OpenAI-compatible
+ * /audio/transcriptions). Key or model unset: transcribe() throws ProviderNotConfiguredError.
+ */
+export function createAsrFromEnv(env: Env, fetchFn?: FetchFn): AiProvider {
+  const key = nonEmpty(env.AI_ASR_API_KEY);
+  const model = nonEmpty(env.AI_ASR_MODEL);
+  if (!key || !model) return new NotConfiguredProvider("asr");
+  const baseUrl = nonEmpty(env.AI_ASR_BASE_URL);
+  return new OpenAiCompatProvider({ apiKey: key, asrModel: model, name: "asr", ...(baseUrl ? { baseUrl } : {}), ...(fetchFn ? { fetch: fetchFn } : {}) });
 }
 
 /** Model names per tier from env, with placeholder defaults. */

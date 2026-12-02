@@ -14,6 +14,7 @@
     "licenses:build": "node scripts/build-third-party-notices.mjs",
     "brand:build": "node scripts/build-brand-assets.mjs",
     "lint:install": "npm ci --prefix tools/lint --no-audit --no-fund",
+    "eval:az": "node scripts/eval-az.mjs",
     "perf": "vitest run -c vitest.perf.config.mts"
   },
   "devDependencies": {

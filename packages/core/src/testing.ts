@@ -1,5 +1,5 @@
 import { stableHash } from "./text/chunk";
-import type { AiProvider, EmbedRequest, EmbedResult, GenerateRequest, GenerateResult } from "./ai/provider";
+import type { AiProvider, EmbedRequest, EmbedResult, GenerateRequest, GenerateResult, TranscribeResult } from "./ai/provider";
 
 const approxTokens = (s: string) => Math.ceil(s.length / 4);
 
@@ -20,6 +20,11 @@ export class FakeProvider implements AiProvider {
       model: req.model,
       usage: { inputTokens: approxTokens((req.system ?? "") + req.prompt), outputTokens: approxTokens(text) },
     };
+  }
+
+  async transcribe(audio: Uint8Array, _mime: string, _language: string): Promise<TranscribeResult> {
+    const text = `fake transcript of ${audio.length} bytes`;
+    return { text, segments: [{ start: 0, end: 1, text }] };
   }
 
   async embed(req: EmbedRequest): Promise<EmbedResult> {

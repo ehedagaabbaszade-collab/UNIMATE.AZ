@@ -11,6 +11,7 @@ export * from "./extract/zip";
 export * from "./extract/office";
 export * from "./extract/pdf";
 export * from "./process";
+export * from "./transcribe";
 export * from "./rag";
 export * from "./generate";
 export * from "./providers/http";

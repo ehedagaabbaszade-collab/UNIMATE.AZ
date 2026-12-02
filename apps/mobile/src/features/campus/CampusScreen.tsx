@@ -10,7 +10,7 @@ import { useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { createCommunity, createEvent, createPost, discoverCommunities, ensureUniversityCommunity, homeFeed, joinByCode, listEvents, myCommunities, parseLocalDateTime, react, searchCampus, type CommunityFilters, type EventScope } from "./api";
-import { usePagedPosts } from "./hooks";
+import { useDmUnread, usePagedPosts } from "./hooks";
 import { Chips, CommunityCardView, EventCardView, PostCardView, languageOptions, useCampusError } from "./parts";
 
 type Tab = "feed" | "communities" | "events" | "groups";
@@ -467,6 +467,37 @@ function SearchResults({ q }: { q: string }) {
   );
 }
 
+// ------------------------------------------------------------------ hub links
+function CampusLinks() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const { theme } = useTheme();
+  const { supabase: sb } = useUser();
+  const unread = useDmUnread(sb);
+  return (
+    <ListGroup>
+      <ListRow
+        icon="comment"
+        title={t("campus.dm.hubTitle")}
+        subtitle={t("campus.dm.hubHint")}
+        onPress={() => router.push("/campus/messages")}
+        accessibilityLabel={`${t("campus.dm.hubTitle")}${unread > 0 ? `, ${t("campus.dm.unreadBadge", { n: unread })}` : ""}`}
+        trailing={
+          unread > 0 ? (
+            <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: theme.active, alignItems: "center", justifyContent: "center" }}>
+              <AppText variant="caption" style={{ color: theme.onPrimary, fontWeight: "700" }}>
+                {unread > 99 ? "99+" : String(unread)}
+              </AppText>
+            </View>
+          ) : undefined
+        }
+      />
+      <ListRow icon="rewards" title={t("campus.market.hubTitle")} subtitle={t("campus.market.hubHint")} onPress={() => router.push("/campus/market")} />
+      <ListRow icon="group" title={t("campus.partner.hubTitle")} subtitle={t("campus.partner.hubHint")} onPress={() => router.push("/campus/partner")} />
+    </ListGroup>
+  );
+}
+
 // ------------------------------------------------------------------ screen
 export function CampusScreen() {
   const { t } = useI18n();
@@ -503,6 +534,7 @@ export function CampusScreen() {
         <SearchResults q={debounced.trim()} />
       ) : (
         <>
+          <CampusLinks />
           <PillRow label={t("campus.tabs.label")} value={tab} onChange={setTab} options={tabs} />
           {tab === "feed" ? <FeedTab onDiscover={() => setTab("communities")} /> : tab === "communities" ? <CommunitiesTab /> : tab === "events" ? <EventsTab /> : <GroupsTab />}
         </>

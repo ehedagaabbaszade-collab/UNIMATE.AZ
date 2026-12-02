@@ -6,7 +6,7 @@ import { AppText, Button, Card, EmptyState, ErrorState, Screen, ScreenHeader, Sk
 import { useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { blockUser, blockedUsers, campusProfile, followUser, react, setDiscoverable, userPosts } from "./api";
-import { usePagedPosts } from "./hooks";
+import { usePagedPosts, useStartChat } from "./hooks";
 import { BlockDialog, Chips, PostCardView, ReportDialog, useCampusError } from "./parts";
 
 export function UserScreen({ id }: { id: string }) {
@@ -20,6 +20,7 @@ export function UserScreen({ id }: { id: string }) {
   const [report, setReport] = useState(false);
   const [block, setBlock] = useState(false);
   const [busy, setBusy] = useState(false);
+  const chat = useStartChat(sb, onError); // errors (blocked / unavailable) show the neutral "not available" message
   const p = prof.data;
   const back = () => router.back();
   if (prof.loading && p === undefined) return (
@@ -92,6 +93,7 @@ export function UserScreen({ id }: { id: string }) {
                 }
               }}
             />
+            <Button small variant="secondary" title={t("campus.dm.write")} loading={chat.busy} onPress={() => void chat.start(id)} />
             <Button small variant="ghost" title={t("campus.safety.report")} onPress={() => setReport(true)} />
             <Button small variant="ghost" title={t("campus.safety.block")} onPress={() => setBlock(true)} />
           </View>

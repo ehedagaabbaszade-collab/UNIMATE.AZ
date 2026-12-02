@@ -9,6 +9,7 @@ import { useAsync } from "../../lib/use-async";
 import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { createComment, deleteComment, deletePost, editComment, editPost, getPost, modRemoveContent, postComments, react, setAcceptedAnswer } from "./api";
+import { isPinnedAnnouncement, postSetAnnouncement } from "./social-api";
 import { LanguageTag, ReportDialog, RichText, authorLabel, useCampusError } from "./parts";
 
 interface Ctx {
@@ -225,6 +226,23 @@ export function PostDetailScreen({ id }: { id: string }) {
             <Button small variant="ghost" title={t("campus.safety.report")} onPress={() => setReport({ target: "post", id })} />
           )}
           {p.can_moderate && !p.is_mine ? <Button small variant="ghost" title={t("campus.post.removeAsMod")} onPress={() => setRemoval({ kind: "post", id })} /> : null}
+          {p.can_moderate ? (
+            <Button
+              small
+              variant="ghost"
+              title={t(isPinnedAnnouncement(p) ? "campus.announce.unpin" : "campus.announce.pin")}
+              onPress={async () => {
+                const on = !isPinnedAnnouncement(p);
+                try {
+                  await postSetAnnouncement(sb, id, on);
+                  toast(t(on ? "campus.announce.pinned" : "campus.announce.unpinned"), "success");
+                  post.reload();
+                } catch (e) {
+                  onError(e);
+                }
+              }}
+            />
+          ) : null}
         </View>
       </Card>
 

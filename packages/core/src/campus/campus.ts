@@ -12,7 +12,7 @@ export const POST_KINDS = ["post", "question"] as const;
 export type PostKind = (typeof POST_KINDS)[number];
 export const REPORT_CATEGORIES = ["spam", "harassment", "hate", "misinformation", "inappropriate", "other"] as const;
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
-export const REPORT_TARGETS = ["post", "comment", "user", "community"] as const;
+export const REPORT_TARGETS = ["post", "comment", "user", "community", "dm_message", "listing"] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export type RsvpStatus = "going" | "interested";
 export const CAMPUS_PAGE_SIZE = 20;
@@ -39,6 +39,9 @@ export interface PostCard {
   my_liked: boolean;
   accepted_comment_id: string | null;
   can_moderate: boolean;
+  /** Pinned community announcement (migration 20260101006400); absent on older rows. */
+  is_announcement?: boolean;
+  pinned_until?: string | null;
 }
 export interface CommentRow {
   id: string;
@@ -205,17 +208,20 @@ export function linkify(text: string): Array<{ text: string; href?: string }> {
   return out;
 }
 
-export type CampusErrorKey = "rateLimited" | "duplicate" | "invalidText" | "notAllowed" | "notFound" | "full" | "banned" | "offline" | "generic";
+export type CampusErrorKey = "rateLimited" | "duplicate" | "invalidText" | "notAllowed" | "notFound" | "full" | "banned" | "offline" | "unavailable" | "requestPending" | "requestDeclined" | "generic";
 /** Maps a server/RPC error message to a translated message key (`campus.errors.<key>`). */
 export function campusErrorKey(message: string | undefined | null): CampusErrorKey {
   const m = (message ?? "").toLowerCase();
   if (/rate limit/.test(m)) return "rateLimited";
+  if (/not available/.test(m)) return "unavailable"; // blocked / missing / suspended all look the same on purpose
+  if (/request pending/.test(m)) return "requestPending";
+  if (/request declined/.test(m)) return "requestDeclined";
   if (/duplicate content|already have an open report/.test(m)) return "duplicate";
-  if (/invalid (title|body|comment|name|description|rules|details|location)|html, non-https/.test(m)) return "invalidText";
+  if (/invalid (title|body|comment|name|description|rules|details|location|listing|subject|study partner profile|photo path)|too many photos|html, non-https/.test(m)) return "invalidText";
   if (/banned/.test(m)) return "banned";
   if (/event is full/.test(m)) return "full";
   if (/not found|invalid invite code/.test(m)) return "notFound";
-  if (/privileges|not allowed|only the|must be an active member|cannot|only students|not yours|permission denied/.test(m)) return "notAllowed";
+  if (/privileges|not allowed|only the|must be an active member|cannot|only students|not yours|permission denied|temporarily restricted/.test(m)) return "notAllowed";
   if (/failed to fetch|network/.test(m)) return "offline";
   return "generic";
 }

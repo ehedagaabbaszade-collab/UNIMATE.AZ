@@ -2,12 +2,13 @@ import { CAMPUS_LANGUAGES, REPORT_CATEGORIES, linkify, type CampusLanguage, type
 import { LOCALE_NAMES } from "@unimate/i18n";
 import { useI18n } from "@unimate/i18n/react";
 import { useState } from "react";
-import { Linking, View } from "react-native";
+import { Image, Linking, View } from "react-native";
 import { Icon } from "../../components/Icon";
 import { AppText, Badge, Button, Card, Dialog, Input, useToast, PressableScale } from "../../components/ui";
 import { useUser } from "../../state/session";
 import { useTheme } from "../../theme/ThemeProvider";
 import { CampusApiError, blockUser, reportContent } from "./api";
+import { isPinnedAnnouncement } from "./social-api";
 
 /** Toasts a translated message for any error thrown by the campus API (server messages are never shown raw). */
 export function useCampusError() {
@@ -71,14 +72,29 @@ export function authorLabel(t: (k: string) => string, p: { is_anonymous?: boolea
   return p.is_mine ? t("campus.post.you") : (p.author_name ?? p.author_username ?? t("campus.post.anonymousAuthor"));
 }
 
+/** Round avatar with the first letter as fallback (profile pictures only exist for discoverable users). */
+export function Avatar({ uri, name, size = 44 }: { uri: string | null; name: string; size?: number }) {
+  const { theme } = useTheme();
+  return uri ? (
+    <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.border }} />
+  ) : (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}>
+      <AppText variant="label" style={{ color: theme.active }}>
+        {(name.trim()[0] ?? "?").toUpperCase()}
+      </AppText>
+    </View>
+  );
+}
+
 export function PostCardView({ post, onOpen, onLike, onAuthor }: { post: PostCard; onOpen: () => void; onLike: () => void; onAuthor?: (() => void) | undefined }) {
   const { t, dateTime } = useI18n();
   const { theme } = useTheme();
   const { toast } = useToast();
   const author = authorLabel(t as (k: string) => string, post);
   const canOpenAuthor = !!onAuthor && !!post.author_id && !post.is_mine;
+  const pinned = isPinnedAnnouncement(post);
   return (
-    <Card>
+    <Card strong={pinned}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Icon name={post.kind === "question" ? "comment" : "post"} size="sm" color={theme.active} />
         <PressableScale disabled={!canOpenAuthor} onPress={onAuthor} accessibilityRole={canOpenAuthor ? "link" : "text"} hitSlop={6}>
@@ -97,6 +113,7 @@ export function PostCardView({ post, onOpen, onLike, onAuthor }: { post: PostCar
         ) : null}
       </PressableScale>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        {pinned ? <Badge tone="warning">{t("campus.announce.badge")}</Badge> : null}
         {post.kind === "question" ? <Badge tone="info">{t("campus.post.question")}</Badge> : null}
         {post.accepted_comment_id ? <Badge tone="success">{t("campus.post.accepted")}</Badge> : null}
         <LanguageTag language={post.language} />
